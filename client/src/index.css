@@ -1,0 +1,119 @@
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: 'DM Sans', sans-serif;
+    color: #172b3a;
+      background: #f5f7f9;
+        font-synthesis: none;
+          text-rendering: optimizeLegibility;
+            -webkit-font-smoothing: antialiased;
+            }
+
+            * { box-sizing: border-box; }
+            body { margin: 0; min-width: 320px; }
+            a { color: inherit; text-decoration: none; }
+            button { font: inherit; }
+
+            .app-shell { min-height: 100vh; }
+            .sidebar {
+              width: 248px; position: fixed; inset: 0 auto 0 0;
+                background: #102b3b; color: #e9f1f5; padding: 28px 18px;
+                  display: flex; flex-direction: column; z-index: 2;
+                  }
+                  .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 38px; }
+                  .brand-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: #1b9b91; color: white; font-weight: 800; }
+                  .brand strong, .brand span, .profile strong, .profile span { display: block; }
+                  .brand strong { font: 700 16px Manrope, sans-serif; }
+                  .brand span { color: #8ea8b6; font-size: 10px; letter-spacing: 2px; margin-top: 3px; }
+                  .nav-label, .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 1.7px; }
+                  .nav-label { color: #7793a2; padding: 0 10px 13px; }
+                  nav { display: grid; gap: 6px; }
+                  .nav-item { display: flex; align-items: center; gap: 13px; padding: 12px 11px; border-radius: 8px; color: #b9cbd4; font-size: 13px; }
+                  .nav-item.active { background: #1c4655; color: white; }
+                  .nav-item:hover { background: #1c4655; color: white; }
+                  .sidebar-bottom { margin-top: auto; }
+                  .profile { border-top: 1px solid #294555; margin-top: 18px; padding: 20px 5px 0; display: flex; align-items: center; gap: 10px; }
+                  .avatar { width: 34px; height: 34px; border-radius: 50%; background: #d8e9e7; color: #145e5b; display: grid; place-items: center; font-weight: 700; }
+                  .profile strong { font-size: 12px; }
+                  .profile span { color: #91aab6; font-size: 10px; margin-top: 4px; }
+
+                  .main-content { margin-left: 248px; padding: 0 42px; max-width: 1600px; }
+                  .topbar { min-height: 72px; border-bottom: 1px solid #e5eaed; display: flex; justify-content: space-between; align-items: center; }
+                  .workspace-label { font-size: 10px; color: #8796a0; letter-spacing: 1.5px; font-weight: 700; }
+                  .status { font-size: 11px; color: #627581; }
+                  .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #1aab83; margin-right: 7px; }
+                  .mobile-brand { display: none; }
+
+                  .welcome { background: #e7f1f0; border-radius: 16px; margin-top: 30px; padding: 38px 42px; display: flex; justify-content: space-between; align-items: center; min-height: 260px; overflow: hidden; }
+                  .eyebrow { color: #16877e; }
+                  h1, h2, h3 { font-family: Manrope, sans-serif; }
+                  h1 { font-size: clamp(30px, 4vw, 43px); line-height: 1.13; letter-spacing: -1.7px; margin: 13px 0; color: #153444; }
+                  .welcome p { color: #60747e; font-size: 14px; max-width: 470px; line-height: 1.7; margin-bottom: 22px; }
+                  .primary-button { display: inline-flex; align-items: center; gap: 22px; border: 0; background: #137f78; color: white; border-radius: 7px; padding: 12px 17px; font-weight: 600; font-size: 12px; cursor: pointer; }
+                  .primary-button:hover { background: #0e6863; }
+                  .welcome-art { width: 220px; height: 180px; position: relative; display: grid; place-items: center; flex-shrink: 0; }
+                  .mic-icon { width: 74px; height: 74px; border-radius: 24px; background: white; display: grid; place-items: center; font-size: 30px; box-shadow: 0 10px 30px #244e4b18; z-index: 1; }
+                  .sound-ring { position: absolute; border: 1px solid #8abcb4; border-radius: 50%; }
+                  .ring-one { width: 125px; height: 125px; }
+                  .ring-two { width: 175px; height: 175px; }
+                  .welcome-art span { position: absolute; bottom: -3px; color: #54827c; font-size: 8px; letter-spacing: 1.4px; font-weight: 700; }
+
+                  .section { margin-top: 37px; }
+                  .section-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 17px; }
+                  h2 { font-size: 21px; margin: 7px 0 0; letter-spacing: -.5px; }
+                  .muted { color: #87969e; font-size: 11px; }
+                  .domain-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+                  .domain-card, .panel { background: white; border: 1px solid #e8edef; border-radius: 12px; }
+                  .domain-card { padding: 20px 17px; min-height: 180px; }
+                  .domain-icon { width: 37px; height: 37px; border-radius: 10px; background: #e8f4f2; color: #16877e; display: grid; place-items: center; font-size: 19px; }
+                  .domain-card h3 { font-size: 14px; margin: 15px 0 7px; }
+                  .domain-card p, .panel p { color: #7b8b94; font-size: 11px; line-height: 1.6; min-height: 35px; }
+                  .domain-card a, .text-link { color: #16877e; font-size: 11px; font-weight: 700; }
+                  .domain-card a span { margin-left: 5px; }
+
+                  .lower-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 15px; }
+                  .panel { padding: 23px; }
+                  .panel h2 { font-size: 18px; }
+                  .panel p { min-height: 0; }
+                  .language-list { display: flex; gap: 7px; flex-wrap: wrap; margin: 17px 0; }
+                  .language-list span { background: #eef5f4; color: #26776f; border-radius: 5px; padding: 7px 10px; font-size: 10px; font-weight: 700; }
+                  .panel small { display: block; color: #94a1a8; font-size: 10px; margin-top: 12px; }
+                  .progress-placeholder { display: flex; align-items: center; gap: 12px; border-top: 1px solid #edf0f1; padding: 12px 0; }
+                  .progress-placeholder > span { background: #edf5f4; color: #16877e; padding: 9px; border-radius: 7px; font-size: 11px; }
+                  .progress-placeholder strong { display: block; font-size: 11px; }
+                  .progress-placeholder small { margin-top: 3px; }
+                  .text-link { display: inline-block; margin-top: 8px; }
+                  footer { padding: 35px 0 22px; color: #9aa7ad; font-size: 9px; letter-spacing: 1.3px; }
+                  footer span { padding: 0 5px; color: #16877e; }
+
+                  @media (max-width: 1050px) {
+                    .sidebar { width: 205px; }
+                      .main-content { margin-left: 205px; padding: 0 25px; }
+                        .domain-grid { grid-template-columns: repeat(2, 1fr); }
+                        }
+                        @media (max-width: 650px) {
+                          .sidebar { display: none; }
+                            .main-content { margin-left: 0; padding: 0 16px; }
+                              .topbar { min-height: 60px; }
+                                .mobile-brand { display: flex; align-items: center; gap: 9px; font-size: 12px; }
+                                  .workspace-label { display: none; }
+                                    .status { font-size: 9px; }
+                                      .welcome { margin-top: 17px; padding: 26px 21px; min-height: 0; }
+                                        .welcome-art { display: none; }
+                                          h1 { font-size: 33px; }
+                                            .welcome p { font-size: 12px; }
+                                              .section { margin-top: 27px; }
+                                                h2 { font-size: 19px; }
+                                                  .domain-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+                                                    .domain-card { padding: 14px 12px; min-height: 175px; }
+                                                      .domain-card h3 { font-size: 12px; }
+                                                        .domain-card p { font-size: 10px; }
+                                                          .domain-card a { font-size: 10px; }
+                                                            .lower-grid { grid-template-columns: 1fr; }
+                                                              .panel { padding: 19px; }
+                                                              }
+                                                              @media (max-width: 360px) {
+                                                                .domain-grid { grid-template-columns: 1fr; }
+                                                                }
+                                                                
