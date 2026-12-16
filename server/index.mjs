@@ -1,10 +1,25 @@
 // Minimal assessment server. No dependencies. Node 20+.
 // Run:  ANTHROPIC_API_KEY=sk-ant-... node server/index.mjs
 import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// Tiny .env loader (no dependency): looks in server/ then the repo root.
+const here = path.dirname(fileURLToPath(import.meta.url))
+for (const dir of [here, path.join(here, '..')]) {
+  try {
+    for (const line of fs.readFileSync(path.join(dir, '.env'), 'utf8').split('\n')) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/)
+      if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '')
+    }
+  } catch { /* no .env here */ }
+}
 
 const PORT = process.env.PORT || 8787
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
 const KEY = process.env.ANTHROPIC_API_KEY
+const API = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com'
 
 function prompt({ scenario, attempts }) {
   const rows = scenario.segments.map((s, i) => {
@@ -24,7 +39,7 @@ Include one entry per segment, in order. An empty interpretation scores 0.`
 }
 
 async function assess(body) {
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await fetch(`${API}/v1/messages`, {
     method: 'POST',
     headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: MODEL, max_tokens: 2000, messages: [{ role: 'user', content: prompt(body) }] }),

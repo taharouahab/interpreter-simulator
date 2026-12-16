@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 import Dashboard from './pages/Dashboard'
 import Library from './pages/Library'
@@ -27,6 +27,10 @@ const nav: { page: Route['page']; icon: string; label: string }[] = [
 
 function App() {
   const [route, setRoute] = useState<Route>({ page: 'dashboard' })
+  const [ai, setAi] = useState<boolean | null>(null)
+  useEffect(() => {
+    fetch('/api/health').then((r) => r.json()).then((h: { ai?: boolean }) => setAi(!!h.ai)).catch(() => setAi(false))
+  }, [])
   const go = (r: Route) => { setRoute(r); window.scrollTo(0, 0) }
 
   return (
@@ -56,7 +60,7 @@ function App() {
         <header className="topbar">
           <div className="mobile-brand">IS <strong>Interpreter Simulator</strong></div>
           <span className="workspace-label">PROFESSIONAL TRAINING WORKSPACE</span>
-          <div className="status"><span className="status-dot" /> Training environment</div>
+          <div className="status"><span className={`status-dot ${ai ? '' : 'off'}`} /> {ai ? 'AI scoring on' : 'Local scoring'}</div>
         </header>
         <nav className="mobile-nav">
           {nav.map((n) => (
