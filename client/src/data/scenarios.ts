@@ -1,4 +1,4 @@
-import type { Scenario, DomainId } from '../types'
+import type { Scenario, DomainId, PairId } from '../types'
 
 export const domains: { id: DomainId; icon: string; name: string; detail: string }[] = [
   { id: 'medical', icon: '✚', name: 'Medical', detail: 'Consultations, emergencies and patient care' },
@@ -9,7 +9,7 @@ export const domains: { id: DomainId; icon: string; name: string; detail: string
 
 const base = { pair: 'EN-FR' as const, sourceLang: 'en-GB', targetLang: 'fr-FR' }
 
-export const scenarios: Scenario[] = [
+const enFr: Scenario[] = [
   {
     ...base, id: 'med-chest-pain', domain: 'medical', level: 'Beginner',
     title: 'Chest pain at the GP surgery',
@@ -82,5 +82,62 @@ export const scenarios: Scenario[] = [
   },
 ]
 
+// ---- Arabic renderings (one entry per segment, terms aligned with the EN-FR term order) ----
+const ar: Record<string, { text: string; terms: string[] }[]> = {
+  'med-chest-pain': [
+    { text: 'صباح الخير. ما الذي أتى بك اليوم؟', terms: [] },
+    { text: 'هل يمكنك وصف الألم؟ هل هو حاد، أم هو أقرب إلى ضغط في الصدر؟', terms: ['حاد', 'ضغط', 'الصدر'] },
+    { text: 'هل ينتشر الألم إلى ذراعك أو فكك؟ هل تشعر بضيق في التنفس؟', terms: ['فك', 'ضيق في التنفس'] },
+    { text: 'سأقيس ضغط دمك وأجري تخطيطاً للقلب. هل لديك حساسية من أي دواء؟', terms: ['ضغط الدم', 'تخطيط القلب', 'حساسية'] },
+  ],
+  'legal-witness': [
+    { text: 'قبل أن نبدأ، يجب أن أذكّرك بأنك لست قيد الاعتقال وأنك حر في المغادرة في أي وقت.', terms: ['قيد الاعتقال', 'حر في المغادرة'] },
+    { text: 'من فضلك أخبرني بكلماتك الخاصة بما رأيته مساء الرابع عشر.', terms: ['بكلماتك الخاصة'] },
+    { text: 'هل رأيت سائق المركبة؟ هل يمكنك وصفه والقول ما إذا كان يبدو تحت تأثير الكحول؟', terms: ['سائق', 'تحت تأثير'] },
+    { text: 'قد يُطلب منك الإدلاء بشهادتك أمام المحكمة. هل تفهم أن هذه الإفادة ستُقرأ عليك وأنه سيُطلب منك التوقيع عليها؟', terms: ['شهادة', 'الإفادة', 'المحكمة'] },
+  ],
+  'comm-housing': [
+    { text: 'مرحباً بك. سنستكمل اليوم طلبك للحصول على إعانة السكن.', terms: ['إعانة السكن'] },
+    { text: 'أحتاج إلى الاطلاع على إثبات الهوية وعقد الإيجار وآخر ثلاث قسائم راتب.', terms: ['إثبات الهوية', 'عقد الإيجار', 'قسائم'] },
+    { text: 'إذا تغيّر دخلك فعليك إبلاغنا خلال شهر واحد، وإلا فقد تُوقَف الدفعات.', terms: ['دخل', 'الدفعات'] },
+  ],
+  'hse-toolbox': [
+    { text: 'على الجميع ارتداء خوذة وملابس عالية الوضوح وأحذية السلامة في جميع الأوقات داخل الموقع.', terms: ['خوذة', 'عالية الوضوح', 'أحذية السلامة'] },
+    { text: 'كل من يعمل على ارتفاع يجب أن يستخدم حزام أمان مثبتاً بنقطة تثبيت معتمدة. لا استثناءات.', terms: ['على ارتفاع', 'حزام', 'نقطة تثبيت'] },
+    { text: 'إذا رأيت خطراً فأوقف العمل فوراً وأبلغ عنه. يجب تسجيل أي حادث وشيك قبل نهاية الوردية.', terms: ['خطر', 'حادث وشيك', 'الوردية'] },
+    { text: 'في حالة الحريق، أطلق جرس الإنذار، واستخدم أقرب مخرج طوارئ، وتوجه إلى نقطة التجمع. لا تستخدم المصاعد.', terms: ['الإنذار', 'مخرج طوارئ', 'نقطة التجمع'] },
+  ],
+}
+
+function derive(pair: PairId, suffix: string, sourceLang: string, label: string): Scenario[] {
+  return enFr.map((sc) => ({
+    ...sc, id: sc.id + suffix, pair, sourceLang, targetLang: 'ar-SA',
+    context: sc.context.replace(/Interpret consecutively for the French-speaking patient and the doctor\./, 'Interpret consecutively between doctor and patient.').replace(/French/g, 'Arabic') + ' ' + label,
+    segments: sc.segments.map((g, i) => {
+      const a = ar[sc.id][i]
+      const fr = pair === 'FR-AR'
+      return {
+        ...g,
+        text: fr ? g.reference : g.text,
+        reference: a.text,
+        terms: g.terms.map((t, k) => ({ source: fr ? t.target : t.source, target: a.terms[k] })),
+      }
+    }),
+  }))
+}
+
+export const pairs: { id: PairId; label: string }[] = [
+  { id: 'EN-FR', label: 'EN → FR' },
+  { id: 'EN-AR', label: 'EN → AR' },
+  { id: 'FR-AR', label: 'FR → AR' },
+]
+
+export const scenarios: Scenario[] = [
+  ...enFr,
+  ...derive('EN-AR', '-ar', 'en-GB', 'Source language: English. Target: Arabic.'),
+  ...derive('FR-AR', '-fr-ar', 'fr-FR', 'Source language: French. Target: Arabic.'),
+]
+
+export const isRtl = (lang: string) => lang.startsWith('ar')
 export const getScenario = (id: string) => scenarios.find((s) => s.id === id)
 export const domainName = (id: DomainId) => domains.find((d) => d.id === id)?.name ?? id

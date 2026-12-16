@@ -1,4 +1,4 @@
-import { getScenario } from '../data/scenarios'
+import { getScenario, isRtl } from '../data/scenarios'
 import { loadSessions } from '../lib/storage'
 import type { Route } from '../App'
 
@@ -35,11 +35,11 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
         return (
           <article className="panel seg-review" key={s.segmentIndex}>
             <div className="eyebrow">SEGMENT {s.segmentIndex + 1} · ACCURACY {s.accuracy} · TERMS {s.terminology} · DELAY {att?.delaySec ?? '–'}s</div>
-            {seg && <p><strong>Speaker:</strong> {seg.text}</p>}
-            <p><strong>You:</strong> {att?.answer || <em>(no answer)</em>}</p>
-            {seg && <p className="ref"><strong>Reference:</strong> {seg.reference}</p>}
+            {seg && <p><strong>Speaker:</strong> <span dir={isRtl(scenario!.sourceLang) ? 'rtl' : 'ltr'}>{seg.text}</span></p>}
+            <p><strong>You:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{att?.answer || <em>(no answer)</em>}</span></p>
+            {seg && <p className="ref"><strong>Reference:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{seg.reference}</span></p>}
             <p className="feedback">{s.feedback}</p>
-            {s.missingTerms.length > 0 && <div className="language-list">{s.missingTerms.map((t) => <span key={t}>{t}</span>)}</div>}
+            {s.missingTerms.length > 0 && <div className="language-list" dir="auto">{s.missingTerms.map((t) => <span key={t}>{t}</span>)}</div>}
           </article>
         )
       })}

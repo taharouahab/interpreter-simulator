@@ -1,3 +1,5 @@
+export type PairId = 'EN-FR' | 'EN-AR' | 'FR-AR'
+
 export type DomainId = 'medical' | 'legal' | 'community' | 'hse'
 
 export interface Term { source: string; target: string; note?: string }
@@ -14,7 +16,7 @@ export interface Scenario {
   domain: DomainId
   title: string
   level: 'Beginner' | 'Intermediate' | 'Advanced'
-  pair: 'EN-FR'
+  pair: PairId
   sourceLang: string     // BCP-47 for speech
   targetLang: string
   context: string

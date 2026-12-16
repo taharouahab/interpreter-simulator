@@ -1,7 +1,13 @@
 import type { Assessment, Scenario, SegmentAttempt, SegmentScore } from '../types'
 
 const norm = (s: string) =>
-  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s']/g, ' ').replace(/\s+/g, ' ').trim()
+  s.toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f\u064B-\u065F\u0670\u0640]/g, '') // accents, Arabic diacritics, tatweel
+    .replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N}\s']/gu, ' ').replace(/\s+/g, ' ').trim()
+
+// Arabic: drop the definite article so "المحكمة" and "محكمة" match.
+const stripAl = (s: string) => s.split(' ').map((w) => w.replace(/^ال(?=.{3,})/, '')).join(' ')
 
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0)
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)))
@@ -16,18 +22,20 @@ export function delayScore(sec: number): number {
 export function assessLocal(scenario: Scenario, attempts: SegmentAttempt[]): Assessment {
   const segments: SegmentScore[] = scenario.segments.map((seg, i) => {
     const a = attempts.find((x) => x.segmentIndex === i)
-    const answer = norm(a?.answer ?? '')
+    const arabic = scenario.targetLang.startsWith('ar')
+    const fix = (x: string) => (arabic ? stripAl(norm(x)) : norm(x))
+    const answer = fix(a?.answer ?? '')
     if (!answer) {
       return { segmentIndex: i, accuracy: 0, terminology: 0, completeness: 0, register: 0, missingTerms: seg.terms.map((t) => t.target), feedback: 'No interpretation was given for this segment.' }
     }
-    const refTokens = norm(seg.reference).split(' ').filter((w) => w.length > 3)
+    const refTokens = fix(seg.reference).split(' ').filter((w) => w.length > (arabic ? 2 : 3))
     const ansSet = new Set(answer.split(' '))
     const accuracy = refTokens.length ? clamp((refTokens.filter((w) => ansSet.has(w)).length / refTokens.length) * 100 + 8) : 80
-    const missing = seg.terms.filter((t) => !answer.includes(norm(t.target))).map((t) => t.target)
+    const missing = seg.terms.filter((t) => !answer.includes(fix(t.target))).map((t) => t.target)
     const terminology = seg.terms.length ? clamp(((seg.terms.length - missing.length) / seg.terms.length) * 100) : 100
-    const ratio = answer.split(' ').length / Math.max(1, norm(seg.reference).split(' ').length)
+    const ratio = answer.split(' ').length / Math.max(1, fix(seg.reference).split(' ').length)
     const completeness = clamp(ratio >= 1 ? 100 - Math.max(0, ratio - 1.5) * 40 : ratio * 110)
-    const informal = /\b(tu|ton|ta|tes|toi)\b/.test(answer)
+    const informal = !arabic && /\b(tu|ton|ta|tes|toi)\b/.test(answer)
     const register = informal ? 55 : 90
     const bits: string[] = []
     if (missing.length) bits.push(`Missing or different terms: ${missing.join(', ')}.`)

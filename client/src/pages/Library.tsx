@@ -1,14 +1,19 @@
 import { useState } from 'react'
-import { domains, domainName, scenarios } from '../data/scenarios'
-import type { DomainId } from '../types'
+import { domains, domainName, pairs, scenarios } from '../data/scenarios'
+import type { DomainId, PairId } from '../types'
 import type { Route } from '../App'
 
-export default function Library({ go, domain }: { go: (r: Route) => void; domain?: DomainId }) {
+export default function Library({ go, domain, pair: initialPair }: { go: (r: Route) => void; domain?: DomainId; pair?: PairId }) {
   const [filter, setFilter] = useState<DomainId | 'all'>(domain ?? 'all')
-  const list = scenarios.filter((s) => filter === 'all' || s.domain === filter)
+  const [pair, setPair] = useState<PairId>(initialPair ?? 'EN-FR')
+  const list = scenarios.filter((s) => s.pair === pair && (filter === 'all' || s.domain === filter))
   return (
     <section className="section">
-      <div className="section-heading"><div><div className="eyebrow">SCENARIO LIBRARY</div><h2>Choose a scenario</h2></div><span className="muted">{list.length} available · EN → FR</span></div>
+      <div className="section-heading"><div><div className="eyebrow">SCENARIO LIBRARY</div><h2>Choose a scenario</h2></div><span className="muted">{list.length} available</span></div>
+      <div className="eyebrow pair-label">LANGUAGE PAIR</div>
+      <div className="chips">
+        {pairs.map((p) => <button key={p.id} className={`chip ${pair === p.id ? 'on' : ''}`} onClick={() => setPair(p.id)}>{p.label}</button>)}
+      </div>
       <div className="chips">
         <button className={`chip ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>All</button>
         {domains.map((d) => <button key={d.id} className={`chip ${filter === d.id ? 'on' : ''}`} onClick={() => setFilter(d.id)}>{d.icon} {d.name}</button>)}

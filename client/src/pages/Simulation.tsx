@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getScenario } from '../data/scenarios'
+import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
 import { canListen, canSpeak, listen, speak } from '../lib/speech'
 import { saveSession } from '../lib/storage'
@@ -64,7 +64,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
       <article className="panel stage">
         <div className="speaker"><div className={`speaker-dot ${phase === 'playing' ? 'live' : ''}`}>🔊</div><div><strong>{seg.speaker}</strong><small>{phase === 'playing' ? 'Speaking… take notes' : phase === 'answering' ? 'Your turn to interpret' : 'Listen, then interpret'}</small></div></div>
-        {showText && <blockquote>{seg.text}</blockquote>}
+        {showText && <blockquote dir={isRtl(scenario.sourceLang) ? 'rtl' : 'ltr'}>{seg.text}</blockquote>}
         <div className="row">
           <button className="primary-button" onClick={play} disabled={phase === 'playing' || busy}>{phase === 'idle' ? '▶ Play speaker' : '↻ Replay'}</button>
           {canSpeak && <label className="check"><input type="checkbox" checked={showText} onChange={(e) => setShowText(e.target.checked)} /> Show transcript</label>}
@@ -72,7 +72,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         {!canSpeak && <small className="warn">Your browser has no speech synthesis, so the transcript is shown instead.</small>}
 
         <label className="field-label" htmlFor="ans">Your interpretation ({scenario.targetLang.slice(0, 2).toUpperCase()})</label>
-        <textarea id="ans" rows={4} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Speak with the microphone or type…' : 'Play the speaker first'}
+        <textarea id="ans" rows={4} dir={isRtl(scenario.targetLang) ? 'rtl' : 'ltr'} lang={scenario.targetLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Speak with the microphone or type…' : 'Play the speaker first'}
           onChange={(e) => { markFirstInput(); setAnswer(e.target.value) }} />
         <div className="row">
           {canListen && <button className={`ghost-button ${recording ? 'rec' : ''}`} onClick={toggleMic} disabled={phase !== 'answering' || busy}>{recording ? '■ Stop recording' : '🎙 Dictate'}</button>}

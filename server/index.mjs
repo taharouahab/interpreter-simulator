@@ -14,7 +14,7 @@ function prompt({ scenario, attempts }) {
   return `You are an experienced interpreter trainer assessing consecutive interpreting (${scenario.pair}) in the ${scenario.domain} domain.
 Context: ${scenario.context}
 
-Judge meaning, not word-for-word match: valid alternative renderings and synonyms are correct. Penalise omissions, additions, distortions, wrong terminology and inappropriate register (professional settings need "vous").
+Judge meaning, not word-for-word match: valid alternative renderings and synonyms are correct. Penalise omissions, additions, distortions, wrong terminology and a register unsuited to the setting (e.g. French professional settings need "vous").
 
 ${rows}
 

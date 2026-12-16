@@ -6,11 +6,11 @@ import Simulation from './pages/Simulation'
 import Assessment from './pages/Assessment'
 import Terminology from './pages/Terminology'
 import History from './pages/History'
-import type { DomainId } from './types'
+import type { DomainId, PairId } from './types'
 
 export type Route =
   | { page: 'dashboard' }
-  | { page: 'library'; domain?: DomainId }
+  | { page: 'library'; domain?: DomainId; pair?: PairId }
   | { page: 'simulation'; scenarioId?: string }
   | { page: 'assessment'; sessionId?: string }
   | { page: 'terminology' }
@@ -65,7 +65,7 @@ function App() {
         </nav>
 
         {route.page === 'dashboard' && <Dashboard go={go} />}
-        {route.page === 'library' && <Library go={go} domain={route.domain} key={route.domain ?? 'all'} />}
+        {route.page === 'library' && <Library go={go} domain={route.domain} pair={route.pair} key={(route.domain ?? 'all') + (route.pair ?? '')} />}
         {route.page === 'simulation' && <Simulation go={go} scenarioId={route.scenarioId} key={route.scenarioId ?? 'none'} />}
         {route.page === 'assessment' && <Assessment go={go} sessionId={route.sessionId} />}
         {route.page === 'terminology' && <Terminology />}

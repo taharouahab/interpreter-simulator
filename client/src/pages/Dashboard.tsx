@@ -1,4 +1,4 @@
-import { domains, scenarios } from '../data/scenarios'
+import { domains, pairs, scenarios } from '../data/scenarios'
 import { loadSessions } from '../lib/storage'
 import type { Route } from '../App'
 
@@ -34,7 +34,7 @@ export default function Dashboard({ go }: { go: (r: Route) => void }) {
               <h3>{d.name}</h3>
               <p>{d.detail}</p>
               <button className="link-button" onClick={() => go({ page: 'library', domain: d.id })}>
-                {scenarios.filter((s) => s.domain === d.id).length} scenario(s) <span>→</span>
+                {scenarios.filter((s) => s.domain === d.id && s.pair === 'EN-FR').length} scenario(s) <span>→</span>
               </button>
             </article>
           ))}
@@ -46,7 +46,7 @@ export default function Dashboard({ go }: { go: (r: Route) => void }) {
           <div className="eyebrow">YOUR NEXT SESSION</div>
           <h2>Ready to practise?</h2>
           <p>Choose a scenario, listen to the speaker and interpret in your target language.</p>
-          <div className="language-list"><span>EN – FR</span><span className="soon">EN – AR soon</span><span className="soon">FR – AR soon</span></div>
+          <div className="language-list">{pairs.map((p) => <button key={p.id} className="pair-btn" onClick={() => go({ page: 'library', pair: p.id })}>{p.label}</button>)}</div>
           <button className="primary-button" onClick={() => go({ page: 'library' })}>Set up a simulation <span>→</span></button>
           <small>Consecutive interpreting · Initial training mode</small>
         </article>
