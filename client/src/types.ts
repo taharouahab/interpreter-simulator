@@ -1,0 +1,60 @@
+export type DomainId = 'medical' | 'legal' | 'community' | 'hse'
+
+export interface Term { source: string; target: string; note?: string }
+
+export interface Segment {
+  speaker: string        // who is speaking
+  text: string           // source-language utterance
+  reference: string      // model interpretation (target language)
+  terms: Term[]          // key terms expected in the interpretation
+}
+
+export interface Scenario {
+  id: string
+  domain: DomainId
+  title: string
+  level: 'Beginner' | 'Intermediate' | 'Advanced'
+  pair: 'EN-FR'
+  sourceLang: string     // BCP-47 for speech
+  targetLang: string
+  context: string
+  segments: Segment[]
+}
+
+export interface SegmentAttempt {
+  segmentIndex: number
+  answer: string
+  delaySec: number       // time from end of speaker audio to first input
+}
+
+export interface SegmentScore {
+  segmentIndex: number
+  accuracy: number       // 0-100
+  terminology: number
+  completeness: number
+  register: number
+  missingTerms: string[]
+  feedback: string
+}
+
+export interface Assessment {
+  overall: number
+  accuracy: number
+  terminology: number
+  completeness: number
+  register: number
+  delay: number
+  segments: SegmentScore[]
+  summary: string
+  source: 'ai' | 'local'
+}
+
+export interface Session {
+  id: string
+  date: string
+  scenarioId: string
+  scenarioTitle: string
+  domain: DomainId
+  attempts: SegmentAttempt[]
+  assessment: Assessment
+}

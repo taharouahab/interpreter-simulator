@@ -1,0 +1,49 @@
+import { getScenario } from '../data/scenarios'
+import { loadSessions } from '../lib/storage'
+import type { Route } from '../App'
+
+const Meter = ({ label, value }: { label: string; value: number }) => (
+  <div className="meter"><div className="meter-top"><span>{label}</span><strong>{value}</strong></div><div className="meter-bar"><div style={{ width: `${value}%` }} /></div></div>
+)
+
+export default function Assessment({ sessionId, go }: { sessionId?: string; go: (r: Route) => void }) {
+  const sessions = loadSessions()
+  const session = sessionId ? sessions.find((s) => s.id === sessionId) : sessions[0]
+  if (!session) {
+    return <section className="section"><div className="panel"><h2>Performance assessment</h2><p>Complete a simulation to see your scores here.</p><button className="primary-button" onClick={() => go({ page: 'library' })}>Start a simulation <span>→</span></button></div></section>
+  }
+  const a = session.assessment
+  const scenario = getScenario(session.scenarioId)
+  return (
+    <section className="section">
+      <div className="section-heading"><div><div className="eyebrow">PERFORMANCE ASSESSMENT</div><h2>{session.scenarioTitle}</h2></div><span className="muted">{new Date(session.date).toLocaleString()}</span></div>
+      <div className="lower-grid">
+        <article className="panel score-card">
+          <div className="big-score">{a.overall}<small>/100</small></div>
+          <p>{a.summary}</p>
+          <small>{a.source === 'ai' ? 'Scored by AI (meaning-based)' : 'Scored locally (word-match estimate)'}</small>
+        </article>
+        <article className="panel">
+          <Meter label="Accuracy" value={a.accuracy} /><Meter label="Terminology" value={a.terminology} />
+          <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} /><Meter label="Delay / fluency" value={a.delay} />
+        </article>
+      </div>
+      <h2 className="sub">Segment by segment</h2>
+      {a.segments.map((s) => {
+        const seg = scenario?.segments[s.segmentIndex]
+        const att = session.attempts.find((x) => x.segmentIndex === s.segmentIndex)
+        return (
+          <article className="panel seg-review" key={s.segmentIndex}>
+            <div className="eyebrow">SEGMENT {s.segmentIndex + 1} · ACCURACY {s.accuracy} · TERMS {s.terminology} · DELAY {att?.delaySec ?? '–'}s</div>
+            {seg && <p><strong>Speaker:</strong> {seg.text}</p>}
+            <p><strong>You:</strong> {att?.answer || <em>(no answer)</em>}</p>
+            {seg && <p className="ref"><strong>Reference:</strong> {seg.reference}</p>}
+            <p className="feedback">{s.feedback}</p>
+            {s.missingTerms.length > 0 && <div className="language-list">{s.missingTerms.map((t) => <span key={t}>{t}</span>)}</div>}
+          </article>
+        )
+      })}
+      <div className="row"><button className="primary-button" onClick={() => go({ page: 'simulation', scenarioId: session.scenarioId })}>Try again <span>→</span></button><button className="ghost-button" onClick={() => go({ page: 'library' })}>Other scenarios</button></div>
+    </section>
+  )
+}
