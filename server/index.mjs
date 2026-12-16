@@ -1,5 +1,5 @@
 // Minimal assessment server. No dependencies. Node 20+.
-// Run:  ANTHROPIC_API_KEY=sk-ant-... node server/index.mjs
+// Run:  node server/index.mjs   (keys come from server/.env: GEMINI_API_KEY or ANTHROPIC_API_KEY)
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -19,6 +19,10 @@ for (const dir of [here, path.join(here, '..')]) {
 const PORT = process.env.PORT || 8787
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
 const KEY = process.env.ANTHROPIC_API_KEY
+const GEMINI_KEY = process.env.GEMINI_API_KEY
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+const GEMINI_API = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com'
+const PROVIDER = GEMINI_KEY ? 'gemini' : KEY ? 'anthropic' : null
 const API = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com'
 
 function prompt({ scenario, attempts }) {
@@ -38,7 +42,11 @@ Return ONLY JSON, no markdown, in this shape:
 Include one entry per segment, in order. An empty interpretation scores 0.`
 }
 
-async function assess(body) {
+function parseJson(text) {
+  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
+}
+
+async function viaAnthropic(body) {
   const r = await fetch(`${API}/v1/messages`, {
     method: 'POST',
     headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -46,17 +54,31 @@ async function assess(body) {
   })
   if (!r.ok) throw new Error(`Anthropic API ${r.status}: ${await r.text()}`)
   const data = await r.json()
-  const text = data.content?.map((c) => c.text ?? '').join('') ?? ''
-  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)
-  return JSON.parse(json)
+  return parseJson(data.content?.map((c) => c.text ?? '').join('') ?? '')
 }
+
+async function viaGemini(body) {
+  const r = await fetch(`${GEMINI_API}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt(body) }] }],
+      generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+    }),
+  })
+  if (!r.ok) throw new Error(`Gemini API ${r.status}: ${await r.text()}`)
+  const data = await r.json()
+  return parseJson(data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '')
+}
+
+const assess = (body) => (PROVIDER === 'gemini' ? viaGemini(body) : viaAnthropic(body))
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!KEY })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER })
   if (req.method !== 'POST' || req.url !== '/api/assess') return send(404, { error: 'not found' })
-  if (!KEY) return send(503, { error: 'ANTHROPIC_API_KEY is not set' })
+  if (!PROVIDER) return send(503, { error: 'Set GEMINI_API_KEY or ANTHROPIC_API_KEY' })
   let raw = ''
   for await (const chunk of req) { raw += chunk; if (raw.length > 200_000) return send(413, { error: 'too large' }) }
   try { send(200, await assess(JSON.parse(raw))) } catch (e) { console.error(e); send(500, { error: String(e.message ?? e) }) }
-}).listen(PORT, () => console.log(`Assessment server on :${PORT} (AI ${KEY ? 'enabled' : 'DISABLED - set ANTHROPIC_API_KEY'})`))
+}).listen(PORT, () => console.log(`Assessment server on :${PORT} (AI ${PROVIDER ? 'enabled via ' + PROVIDER : 'DISABLED - set GEMINI_API_KEY or ANTHROPIC_API_KEY'})`))
