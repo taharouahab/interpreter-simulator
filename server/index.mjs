@@ -30,16 +30,26 @@ function prompt({ scenario, attempts }) {
     const a = attempts.find((x) => x.segmentIndex === i)
     return `Segment ${i}\nSpeaker (${scenario.sourceLang}): ${s.text}\nReference (${scenario.targetLang}): ${s.reference}\nKey terms: ${s.terms.map((t) => `${t.source} = ${t.target}`).join('; ') || 'none'}\nTrainee interpretation: ${a?.answer?.trim() || '(nothing)'}`
   }).join('\n\n')
-  return `You are an experienced interpreter trainer assessing consecutive interpreting (${scenario.pair}) in the ${scenario.domain} domain.
+  return `You are a strict, experienced interpreter trainer assessing consecutive interpreting (${scenario.pair}) in the ${scenario.domain} domain.
 Context: ${scenario.context}
 
-Judge meaning, not word-for-word match: valid alternative renderings and synonyms are correct. Penalise omissions, additions, distortions, wrong terminology and a register unsuited to the setting (e.g. French professional settings need "vous").
+METHOD for each segment:
+1. Break the speaker's utterance into meaning units (facts, numbers, names, questions, instructions, and modality such as "must" vs "may").
+2. Compare the trainee's interpretation to those units. Judge meaning, not word-for-word match: valid synonyms and alternative renderings are correct.
+3. List OMISSIONS (units left out), ADDITIONS (information not in the source) and DISTORTIONS (meaning changed: wrong term, number, tense, modality, or a question turned into a statement). Quote or paraphrase each briefly.
+
+SCORING (0-100) - be strict and calibrated:
+- accuracy: 100 only if there are no omissions, additions or distortions. About -10 per omission, -15 per distortion, -5 per addition.
+- terminology: share of the key terms rendered correctly (acceptable equivalents count).
+- completeness: share of meaning units conveyed.
+- register: suitable for the setting (e.g. French professional settings need "vous"; formal Arabic for official settings).
+- A good but imperfect trainee scores 70-85. Reserve 90+ for near-flawless work. An empty interpretation scores 0 on everything.
 
 ${rows}
 
-Return ONLY JSON, no markdown, in this shape:
-{"summary":"2-3 sentence overall feedback in English","segments":[{"segmentIndex":0,"accuracy":0-100,"terminology":0-100,"completeness":0-100,"register":0-100,"missingTerms":["key terms that were missed or wrong"],"feedback":"one or two specific sentences in English"}]}
-Include one entry per segment, in order. An empty interpretation scores 0.`
+Return ONLY JSON, no markdown, exactly this shape:
+{"summary":"2-3 sentences of overall feedback in English","priorities":["the 2-3 most important things to practise next, in English"],"segments":[{"segmentIndex":0,"accuracy":0,"terminology":0,"completeness":0,"register":0,"missingTerms":["key terms missed or wrong"],"omissions":["..."],"additions":["..."],"distortions":["..."],"corrected":"a stronger interpretation in the target language, or empty string if the segment scored 95+","feedback":"one or two specific sentences in English"}]}
+Include one entry per segment, in order. Use empty arrays when there is nothing to list.`
 }
 
 function parseJson(text) {

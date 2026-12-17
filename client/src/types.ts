@@ -36,6 +36,10 @@ export interface SegmentScore {
   completeness: number
   register: number
   missingTerms: string[]
+  omissions?: string[]     // source information left out
+  additions?: string[]     // information not in the source
+  distortions?: string[]   // meaning changed (wrong term, number, modality...)
+  corrected?: string       // suggested stronger rendering
   feedback: string
 }
 
@@ -48,6 +52,7 @@ export interface Assessment {
   delay: number
   segments: SegmentScore[]
   summary: string
+  priorities?: string[]    // what to work on next
   source: 'ai' | 'local'
 }
 

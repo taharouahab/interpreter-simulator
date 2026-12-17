@@ -67,14 +67,19 @@ export async function assess(scenario: Scenario, attempts: SegmentAttempt[]): Pr
     if (!res.ok) throw new Error(String(res.status))
     const ai = (await res.json()) as Partial<Assessment> & { segments?: SegmentScore[] }
     if (!ai.segments?.length) throw new Error('bad shape')
-    const segments = ai.segments.map((s) => ({ ...s, missingTerms: s.missingTerms ?? [] }))
+    const list = (x: unknown) => (Array.isArray(x) ? x.map(String).filter(Boolean) : [])
+    const segments = ai.segments.map((s) => ({
+      ...s,
+      missingTerms: list(s.missingTerms), omissions: list(s.omissions), additions: list(s.additions), distortions: list(s.distortions),
+      corrected: typeof s.corrected === 'string' ? s.corrected : '',
+    }))
     const accuracy = avg(segments.map((s) => s.accuracy))
     const terminology = avg(segments.map((s) => s.terminology))
     const completeness = avg(segments.map((s) => s.completeness))
     const register = avg(segments.map((s) => s.register))
     const delay = local.delay
     const overall = clamp(accuracy * 0.35 + terminology * 0.2 + completeness * 0.2 + register * 0.1 + delay * 0.15)
-    return { overall, accuracy, terminology, completeness, register, delay, segments, summary: ai.summary ?? '', source: 'ai' }
+    return { overall, accuracy, terminology, completeness, register, delay, segments, summary: ai.summary ?? '', priorities: list(ai.priorities), source: 'ai' }
   } catch {
     return local
   }

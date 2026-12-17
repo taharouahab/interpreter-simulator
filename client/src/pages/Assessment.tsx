@@ -28,6 +28,12 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
           <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} /><Meter label="Delay / fluency" value={a.delay} />
         </article>
       </div>
+      {a.priorities && a.priorities.length > 0 && (
+        <article className="panel focus-card">
+          <div className="eyebrow">FOCUS NEXT</div>
+          <ol>{a.priorities.map((x, i) => <li key={i}>{x}</li>)}</ol>
+        </article>
+      )}
       <h2 className="sub">Segment by segment</h2>
       {a.segments.map((s) => {
         const seg = scenario?.segments[s.segmentIndex]
@@ -39,6 +45,9 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
             <p><strong>You:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{att?.answer || <em>(no answer)</em>}</span></p>
             {seg && <p className="ref"><strong>Reference:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{seg.reference}</span></p>}
             <p className="feedback">{s.feedback}</p>
+            {([['Omitted', s.omissions, 'omit'], ['Added', s.additions, 'add'], ['Distorted', s.distortions, 'dist']] as const).map(([label, items, cls]) =>
+              items && items.length > 0 ? <div className="issue-row" key={label}><span className={`issue-tag ${cls}`}>{label}</span> <span dir="auto">{items.join(' · ')}</span></div> : null)}
+            {s.corrected && <p className="suggest"><strong>Suggested rendering:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{s.corrected}</span></p>}
             {s.missingTerms.length > 0 && <div className="language-list" dir="auto">{s.missingTerms.map((t) => <span key={t}>{t}</span>)}</div>}
           </article>
         )

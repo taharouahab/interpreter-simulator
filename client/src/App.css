@@ -68,3 +68,12 @@ textarea:disabled { background: #f3f5f6; }
 .pair-btn:hover { background: #137f78; color: white; }
 textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 .status-dot.off { background: #c4a24a; }
+
+.focus-card { margin-top: 16px; }
+.focus-card ol { margin: 10px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.7; color: #314b59; }
+.issue-row { font-size: 12px; line-height: 1.6; margin-top: 8px; color: #40606d; }
+.issue-tag { display: inline-block; border-radius: 4px; padding: 2px 8px; font-size: 10px; font-weight: 700; letter-spacing: .5px; margin-right: 6px; }
+.issue-tag.omit { background: #fff2d9; color: #8a5a00; }
+.issue-tag.add { background: #e5eefc; color: #1f4f9a; }
+.issue-tag.dist { background: #fde8e6; color: #a3322a; }
+.suggest { background: #eef7f4; border-left: 3px solid #137f78; border-radius: 6px; padding: 10px 12px; }
