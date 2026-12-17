@@ -25,7 +25,7 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
         </article>
         <article className="panel">
           <Meter label="Accuracy" value={a.accuracy} /><Meter label="Terminology" value={a.terminology} />
-          <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} /><Meter label="Delay / fluency" value={a.delay} />
+          <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} />{a.delay !== null ? <Meter label="Delay / fluency" value={a.delay} /> : <p className="muted-note">Delay is not scored for typed answers. Dictate your interpretation to be scored on delay.</p>}
         </article>
       </div>
       {a.priorities && a.priorities.length > 0 && (
@@ -40,7 +40,7 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
         const att = session.attempts.find((x) => x.segmentIndex === s.segmentIndex)
         return (
           <article className="panel seg-review" key={s.segmentIndex}>
-            <div className="eyebrow">SEGMENT {s.segmentIndex + 1} · ACCURACY {s.accuracy} · TERMS {s.terminology} · DELAY {att?.delaySec ?? '–'}s</div>
+            <div className="eyebrow">SEGMENT {s.segmentIndex + 1} · ACCURACY {s.accuracy} · TERMS {s.terminology}{att && !att.typed ? ` · DELAY ${att.delaySec}s` : ''}</div>
             {seg && <p><strong>Speaker:</strong> <span dir={isRtl(scenario!.sourceLang) ? 'rtl' : 'ltr'}>{seg.text}</span></p>}
             <p><strong>You:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{att?.answer || <em>(no answer)</em>}</span></p>
             {seg && <p className="ref"><strong>Reference:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{seg.reference}</span></p>}

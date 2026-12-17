@@ -77,3 +77,11 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 .issue-tag.add { background: #e5eefc; color: #1f4f9a; }
 .issue-tag.dist { background: #fde8e6; color: #a3322a; }
 .suggest { background: #eef7f4; border-left: 3px solid #137f78; border-radius: 6px; padding: 10px 12px; }
+.muted-note { font-size: 11px; color: #8796a0; margin: 6px 0 0; line-height: 1.5; }
+.gen-panel { margin-bottom: 20px; }
+.gen-panel h3 { font-size: 16px; margin: 8px 0 14px; }
+.gen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gen-panel label { display: block; font-size: 11px; font-weight: 700; color: #40606d; }
+.gen-panel select, .gen-panel input { display: block; width: 100%; margin-top: 6px; border: 1px solid #cfdadd; border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 13px; background: white; }
+.gen-topic { margin: 12px 0 16px; }
+.row.tight { margin-top: 0; }

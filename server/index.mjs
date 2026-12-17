@@ -56,23 +56,23 @@ function parseJson(text) {
   return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))
 }
 
-async function viaAnthropic(body) {
+async function viaAnthropic(promptText) {
   const r = await fetch(`${API}/v1/messages`, {
     method: 'POST',
     headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2000, messages: [{ role: 'user', content: prompt(body) }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: 2000, messages: [{ role: 'user', content: promptText }] }),
   })
   if (!r.ok) throw new Error(`Anthropic API ${r.status}: ${await r.text()}`)
   const data = await r.json()
   return parseJson(data.content?.map((c) => c.text ?? '').join('') ?? '')
 }
 
-async function viaGemini(body) {
+async function viaGemini(promptText) {
   const r = await fetch(`${GEMINI_API}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
     method: 'POST',
     headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt(body) }] }],
+      contents: [{ role: 'user', parts: [{ text: promptText }] }],
       generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
     }),
   })
@@ -81,14 +81,62 @@ async function viaGemini(body) {
   return parseJson(data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '')
 }
 
-const assess = (body) => (PROVIDER === 'gemini' ? viaGemini(body) : viaAnthropic(body))
+const callModel = (text) => (PROVIDER === 'gemini' ? viaGemini(text) : viaAnthropic(text))
+const assess = (body) => callModel(prompt(body))
+
+// ---- Scenario generation ----
+const LANGS = { 'EN-FR': ['English', 'French'], 'EN-AR': ['English', 'Modern Standard Arabic'], 'FR-AR': ['French', 'Modern Standard Arabic'] }
+const DOMAINS = { medical: 'medical (consultations, emergencies, patient care)', legal: 'legal (police interviews, hearings, statements)', community: 'community (social services, education, immigration, housing)', hse: 'health, safety and environment / industrial (safety briefings, incidents, risk assessment)' }
+const LEVELS = {
+  Beginner: 'short, simple sentences; everyday vocabulary; one idea per segment',
+  Intermediate: 'medium-length segments of 2-3 sentences; standard professional vocabulary; some numbers or dates',
+  Advanced: 'long, dense segments of 3-4 sentences; specialised terminology, conditions, numbers and dates that must be kept exact',
+}
+
+function generatePrompt({ pair, domain, level, topic, segments }) {
+  const [src, tgt] = LANGS[pair]
+  return `You write training material for consecutive interpreters.
+Create ONE realistic scenario in the ${DOMAINS[domain]} domain for the language pair ${src} -> ${tgt}.
+Difficulty: ${level} - ${LEVELS[level]}.
+${topic ? `Topic requested by the trainee: ${topic}` : 'Choose a realistic, specific situation.'}
+
+A single professional speaks in ${src}, in ${segments} consecutive segments that follow a natural conversation. Use role labels for speakers (e.g. "Doctor", "Officer"), never real people's names.
+For each segment give a faithful model interpretation in ${tgt} (professional register; "vous" in French) and 2-3 key terms. Each key term must literally appear in the ${src} segment and its ${tgt} equivalent must literally appear in the ${tgt} interpretation.
+
+Return ONLY JSON, no markdown, exactly this shape:
+{"title":"short scenario title in English","context":"1-2 sentences in English describing the setting and the interpreter's role","segments":[{"speaker":"role","text":"${src} utterance","reference":"${tgt} model interpretation","terms":[{"source":"term in ${src}","target":"term in ${tgt}"}]}]}`
+}
+
+const clean = (x) => (typeof x === 'string' ? x.trim() : '')
+
+function validateScenario(raw) {
+  const segments = (Array.isArray(raw.segments) ? raw.segments : []).map((g) => {
+    const text = clean(g.text), reference = clean(g.reference)
+    const terms = (Array.isArray(g.terms) ? g.terms : [])
+      .map((t) => ({ source: clean(t.source), target: clean(t.target) }))
+      .filter((t) => t.source && t.target && text.toLowerCase().includes(t.source.toLowerCase()) && reference.toLowerCase().includes(t.target.toLowerCase()))
+    return { speaker: clean(g.speaker) || 'Speaker', text, reference, terms }
+  }).filter((g) => g.text && g.reference)
+  if (segments.length < 2) throw new Error('The model returned too few usable segments')
+  return { title: clean(raw.title) || 'Generated scenario', context: clean(raw.context), segments }
+}
+
+async function generate(body) {
+  const pair = LANGS[body.pair] ? body.pair : 'EN-FR'
+  const domain = DOMAINS[body.domain] ? body.domain : 'medical'
+  const level = LEVELS[body.level] ? body.level : 'Intermediate'
+  const topic = clean(body.topic).slice(0, 200)
+  const segments = Math.min(6, Math.max(3, Number(body.segments) || 4))
+  const raw = await callModel(generatePrompt({ pair, domain, level, topic, segments }))
+  return { pair, domain, level, ...validateScenario(raw) }
+}
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
   if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER })
-  if (req.method !== 'POST' || req.url !== '/api/assess') return send(404, { error: 'not found' })
+  if (req.method !== 'POST' || (req.url !== '/api/assess' && req.url !== '/api/generate')) return send(404, { error: 'not found' })
   if (!PROVIDER) return send(503, { error: 'Set GEMINI_API_KEY or ANTHROPIC_API_KEY' })
   let raw = ''
   for await (const chunk of req) { raw += chunk; if (raw.length > 200_000) return send(413, { error: 'too large' }) }
-  try { send(200, await assess(JSON.parse(raw))) } catch (e) { console.error(e); send(500, { error: String(e.message ?? e) }) }
+  try { const body = JSON.parse(raw); send(200, req.url === '/api/generate' ? await generate(body) : await assess(body)) } catch (e) { console.error(e); send(500, { error: String(e.message ?? e) }) }
 }).listen(PORT, () => console.log(`Assessment server on :${PORT} (AI ${PROVIDER ? 'enabled via ' + PROVIDER : 'DISABLED - set GEMINI_API_KEY or ANTHROPIC_API_KEY'})`))

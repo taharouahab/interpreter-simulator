@@ -1,4 +1,4 @@
-import type { Session } from '../types'
+import type { Scenario, Session } from '../types'
 
 const KEY = 'interpreter-sim-sessions'
 
@@ -10,4 +10,13 @@ export function saveSession(s: Session) {
 }
 export function clearSessions() {
   try { localStorage.removeItem(KEY) } catch { /* ignore */ }
+}
+
+const GEN_KEY = 'interpreter-sim-generated'
+
+export function loadGenerated(): Scenario[] {
+  try { return JSON.parse(localStorage.getItem(GEN_KEY) ?? '[]') as Scenario[] } catch { return [] }
+}
+export function saveGenerated(list: Scenario[]) {
+  try { localStorage.setItem(GEN_KEY, JSON.stringify(list.slice(0, 40))) } catch { /* storage unavailable */ }
 }

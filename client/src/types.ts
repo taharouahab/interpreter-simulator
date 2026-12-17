@@ -13,6 +13,7 @@ export interface Segment {
 
 export interface Scenario {
   id: string
+  generated?: boolean
   domain: DomainId
   title: string
   level: 'Beginner' | 'Intermediate' | 'Advanced'
@@ -27,6 +28,7 @@ export interface SegmentAttempt {
   segmentIndex: number
   answer: string
   delaySec: number       // time from end of speaker audio to first input
+  typed?: boolean        // answer was typed (delay is not meaningful)
 }
 
 export interface SegmentScore {
@@ -49,7 +51,7 @@ export interface Assessment {
   terminology: number
   completeness: number
   register: number
-  delay: number
+  delay: number | null   // null when every answer was typed
   segments: SegmentScore[]
   summary: string
   priorities?: string[]    // what to work on next

@@ -1,4 +1,5 @@
 import type { Scenario, DomainId, PairId } from '../types'
+import { loadGenerated } from '../lib/storage'
 
 export const domains: { id: DomainId; icon: string; name: string; detail: string }[] = [
   { id: 'medical', icon: '✚', name: 'Medical', detail: 'Consultations, emergencies and patient care' },
@@ -139,5 +140,11 @@ export const scenarios: Scenario[] = [
 ]
 
 export const isRtl = (lang: string) => lang.startsWith('ar')
-export const getScenario = (id: string) => scenarios.find((s) => s.id === id)
+export const pairLangs: Record<PairId, { sourceLang: string; targetLang: string }> = {
+  'EN-FR': { sourceLang: 'en-GB', targetLang: 'fr-FR' },
+  'EN-AR': { sourceLang: 'en-GB', targetLang: 'ar-SA' },
+  'FR-AR': { sourceLang: 'fr-FR', targetLang: 'ar-SA' },
+}
+
+export const getScenario = (id: string) => [...scenarios, ...loadGenerated()].find((s) => s.id === id)
 export const domainName = (id: DomainId) => domains.find((d) => d.id === id)?.name ?? id

@@ -19,6 +19,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [busy, setBusy] = useState(false)
   const endedAt = useRef(0)
   const delay = useRef<number | null>(null)
+  const typed = useRef(false)
   const stopSpeak = useRef<() => void>(() => {})
   const stopListen = useRef<() => void>(() => {})
 
@@ -34,7 +35,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const play = () => {
     stopListen.current(); setRecording(false)
-    setPhase('playing'); setAnswer(''); delay.current = null
+    setPhase('playing'); setAnswer(''); delay.current = null; typed.current = false
     stopSpeak.current = speak(seg.text, scenario.sourceLang, () => { endedAt.current = Date.now(); setPhase('answering') })
   }
 
@@ -46,9 +47,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const next = async () => {
     stopListen.current(); setRecording(false)
-    const all = [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer, delaySec: delay.current ?? Math.round((Date.now() - endedAt.current) / 100) / 10 }]
+    const all = [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer, typed: typed.current, delaySec: delay.current ?? Math.round((Date.now() - endedAt.current) / 100) / 10 }]
     setAttempts(all)
-    if (!last) { setIndex(index + 1); setPhase('idle'); setAnswer(''); delay.current = null; return }
+    if (!last) { setIndex(index + 1); setPhase('idle'); setAnswer(''); delay.current = null; typed.current = false; return }
     setBusy(true)
     const assessment = await assess(scenario, all)
     const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment }
@@ -73,7 +74,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
         <label className="field-label" htmlFor="ans">Your interpretation ({scenario.targetLang.slice(0, 2).toUpperCase()})</label>
         <textarea id="ans" rows={4} dir={isRtl(scenario.targetLang) ? 'rtl' : 'ltr'} lang={scenario.targetLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Speak with the microphone or type…' : 'Play the speaker first'}
-          onChange={(e) => { markFirstInput(); setAnswer(e.target.value) }} />
+          onChange={(e) => { typed.current = true; markFirstInput(); setAnswer(e.target.value) }} />
         <div className="row">
           {canListen && <button className={`ghost-button ${recording ? 'rec' : ''}`} onClick={toggleMic} disabled={phase !== 'answering' || busy}>{recording ? '■ Stop recording' : '🎙 Dictate'}</button>}
           <button className="primary-button" onClick={next} disabled={phase !== 'answering' || busy}>{busy ? 'Assessing…' : last ? 'Finish & assess' : 'Next segment'} <span>→</span></button>

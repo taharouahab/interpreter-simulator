@@ -9,6 +9,12 @@ const norm = (s: string) =>
 // Arabic: drop the definite article so "المحكمة" and "محكمة" match.
 const stripAl = (s: string) => s.split(' ').map((w) => w.replace(/^ال(?=.{3,})/, '')).join(' ')
 
+// Delay is only meaningful for spoken answers; typing time is not interpreting delay.
+const combine = (acc: number, term: number, comp: number, reg: number, delay: number | null) =>
+  delay === null
+    ? clamp(acc * 0.4118 + term * 0.2353 + comp * 0.2353 + reg * 0.1176)
+    : clamp(acc * 0.35 + term * 0.2 + comp * 0.2 + reg * 0.1 + delay * 0.15)
+
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0)
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)))
 
@@ -44,12 +50,13 @@ export function assessLocal(scenario: Scenario, attempts: SegmentAttempt[]): Ass
     if (!bits.length) bits.push('Solid rendering of this segment.')
     return { segmentIndex: i, accuracy, terminology, completeness, register, missingTerms: missing, feedback: bits.join(' ') }
   })
-  const delay = avg(attempts.map((a) => delayScore(a.delaySec)))
+  const voice = attempts.filter((a) => !a.typed && a.answer.trim())
+  const delay = voice.length ? avg(voice.map((a) => delayScore(a.delaySec))) : null
   const accuracy = avg(segments.map((s) => s.accuracy))
   const terminology = avg(segments.map((s) => s.terminology))
   const completeness = avg(segments.map((s) => s.completeness))
   const register = avg(segments.map((s) => s.register))
-  const overall = clamp(accuracy * 0.35 + terminology * 0.2 + completeness * 0.2 + register * 0.1 + delay * 0.15)
+  const overall = combine(accuracy, terminology, completeness, register, delay)
   return {
     overall, accuracy, terminology, completeness, register, delay, segments, source: 'local',
     summary: 'Automatic scoring compares your wording with a reference interpretation. Start the AI server for meaning-based feedback that accepts valid alternative renderings.',
@@ -78,7 +85,7 @@ export async function assess(scenario: Scenario, attempts: SegmentAttempt[]): Pr
     const completeness = avg(segments.map((s) => s.completeness))
     const register = avg(segments.map((s) => s.register))
     const delay = local.delay
-    const overall = clamp(accuracy * 0.35 + terminology * 0.2 + completeness * 0.2 + register * 0.1 + delay * 0.15)
+    const overall = combine(accuracy, terminology, completeness, register, delay)
     return { overall, accuracy, terminology, completeness, register, delay, segments, summary: ai.summary ?? '', priorities: list(ai.priorities), source: 'ai' }
   } catch {
     return local
