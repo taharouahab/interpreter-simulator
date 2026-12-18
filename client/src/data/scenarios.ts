@@ -26,7 +26,7 @@ const baseEnFr: Scenario[] = [
         reference: "La douleur irradie-t-elle vers le bras ou la mâchoire ? Avez-vous le souffle court ?",
         terms: [{ source: 'jaw', target: 'mâchoire' }, { source: 'short of breath', target: 'souffle court', note: 'ou « essoufflé »' }] },
       { speaker: 'Doctor', text: 'I am going to take your blood pressure and arrange an ECG. Are you allergic to any medication?',
-        reference: "Je vais prendre votre tension et organiser un électrocardiogramme. Êtes-vous allergique à un médicament ?",
+        reference: "Je vais prendre votre tension et faire réaliser un électrocardiogramme. Êtes-vous allergique à certains médicaments ?",
         terms: [{ source: 'blood pressure', target: 'tension' }, { source: 'ECG', target: 'électrocardiogramme', note: 'ou ECG' }, { source: 'allergic', target: 'allergique' }] },
     ],
   },
@@ -54,7 +54,7 @@ const baseEnFr: Scenario[] = [
     context: 'A social worker helps a newly arrived client apply for housing benefit.',
     segments: [
       { speaker: 'Social worker', text: 'Welcome. Today we will complete your application for housing benefit.',
-        reference: "Bienvenue. Aujourd'hui, nous allons remplir votre demande d'allocation logement.", terms: [{ source: 'housing benefit', target: 'allocation logement', note: 'ou « aide au logement »' }] },
+        reference: "Bienvenue. Aujourd'hui, nous allons remplir votre demande d'aide au logement.", terms: [{ source: 'housing benefit', target: 'aide au logement', note: 'ou « allocation logement »' }] },
       { speaker: 'Social worker', text: 'I need to see proof of identity, your tenancy agreement and your last three payslips.',
         reference: "J'ai besoin de voir une pièce d'identité, votre contrat de location et vos trois dernières fiches de paie.",
         terms: [{ source: 'proof of identity', target: "pièce d'identité" }, { source: 'tenancy agreement', target: 'contrat de location', note: 'ou « bail »' }, { source: 'payslips', target: 'fiches de paie', note: 'ou « bulletins de salaire »' }] },
@@ -75,11 +75,11 @@ const baseEnFr: Scenario[] = [
         reference: "Toute personne travaillant en hauteur doit utiliser un harnais fixé à un point d'ancrage homologué. Aucune exception.",
         terms: [{ source: 'at height', target: 'en hauteur' }, { source: 'harness', target: 'harnais' }, { source: 'anchor point', target: "point d'ancrage" }] },
       { speaker: 'Supervisor', text: 'If you see a hazard, stop work immediately and report it. A near miss must be logged before the end of the shift.',
-        reference: "Si vous repérez un danger, arrêtez immédiatement le travail et signalez-le. Un presque-accident doit être consigné avant la fin du poste.",
-        terms: [{ source: 'hazard', target: 'danger', note: 'ou « risque »' }, { source: 'near miss', target: 'presque-accident', note: 'ou « quasi-accident »' }, { source: 'shift', target: 'poste', note: 'ou « service »' }] },
+        reference: "Si vous repérez un danger, arrêtez immédiatement le travail et signalez-le. Tout presqu'accident doit être consigné avant la fin du poste.",
+        terms: [{ source: 'hazard', target: 'danger', note: 'ou « risque »' }, { source: 'near miss', target: "presqu'accident", note: 'ou « quasi-accident »' }, { source: 'shift', target: 'poste', note: 'ou « service »' }] },
       { speaker: 'Supervisor', text: 'In case of fire, raise the alarm, use the nearest emergency exit and go to the assembly point. Do not use the lifts.',
         reference: "En cas d'incendie, déclenchez l'alarme, utilisez la sortie de secours la plus proche et rendez-vous au point de rassemblement. N'utilisez pas les ascenseurs.",
-        terms: [{ source: 'raise the alarm', target: "déclencher l'alarme" }, { source: 'emergency exit', target: 'sortie de secours' }, { source: 'assembly point', target: 'point de rassemblement' }] },
+        terms: [{ source: 'raise the alarm', target: "déclenchez l'alarme" }, { source: 'emergency exit', target: 'sortie de secours' }, { source: 'assembly point', target: 'point de rassemblement' }] },
     ],
   },
 ]
@@ -88,9 +88,9 @@ const baseEnFr: Scenario[] = [
 const baseAr: Record<string, { text: string; terms: string[] }[]> = {
   'med-chest-pain': [
     { text: 'صباح الخير. ما الذي أتى بك اليوم؟', terms: [] },
-    { text: 'هل يمكنك وصف الألم؟ هل هو حاد، أم هو أقرب إلى ضغط في الصدر؟', terms: ['حاد', 'ضغط', 'الصدر'] },
+    { text: 'هل يمكنك وصف الألم؟ هل هو حاد، أم أنه أشبه بضغط في الصدر؟', terms: ['حاد', 'ضغط', 'الصدر'] },
     { text: 'هل ينتشر الألم إلى ذراعك أو فكك؟ هل تشعر بضيق في التنفس؟', terms: ['فك', 'ضيق في التنفس'] },
-    { text: 'سأقيس ضغط دمك وأجري تخطيطاً للقلب. هل لديك حساسية من أي دواء؟', terms: ['ضغط الدم', 'تخطيط القلب', 'حساسية'] },
+    { text: 'سأقيس ضغط دمك وأجري تخطيطاً للقلب. هل لديك حساسية من أي دواء؟', terms: ['ضغط الدم', "تخطيط", 'حساسية'] },
   ],
   'legal-witness': [
     { text: 'قبل أن نبدأ، يجب أن أذكّرك بأنك لست قيد الاعتقال وأنك حر في المغادرة في أي وقت.', terms: ['قيد الاعتقال', 'حر في المغادرة'] },
@@ -107,7 +107,7 @@ const baseAr: Record<string, { text: string; terms: string[] }[]> = {
     { text: 'على الجميع ارتداء خوذة وملابس عالية الوضوح وأحذية السلامة في جميع الأوقات داخل الموقع.', terms: ['خوذة', 'عالية الوضوح', 'أحذية السلامة'] },
     { text: 'كل من يعمل على ارتفاع يجب أن يستخدم حزام أمان مثبتاً بنقطة تثبيت معتمدة. لا استثناءات.', terms: ['على ارتفاع', 'حزام', 'نقطة تثبيت'] },
     { text: 'إذا رأيت خطراً فأوقف العمل فوراً وأبلغ عنه. يجب تسجيل أي حادث وشيك قبل نهاية الوردية.', terms: ['خطر', 'حادث وشيك', 'الوردية'] },
-    { text: 'في حالة الحريق، أطلق جرس الإنذار، واستخدم أقرب مخرج طوارئ، وتوجه إلى نقطة التجمع. لا تستخدم المصاعد.', terms: ['الإنذار', 'مخرج طوارئ', 'نقطة التجمع'] },
+    { text: 'في حالة الحريق، أطلق الإنذار، واستخدم أقرب مخرج طوارئ، وتوجه إلى نقطة التجمع. لا تستخدم المصاعد.', terms: ['الإنذار', 'مخرج طوارئ', 'نقطة التجمع'] },
   ],
 }
 
