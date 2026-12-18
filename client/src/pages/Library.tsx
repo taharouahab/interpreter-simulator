@@ -1,3 +1,4 @@
+import { authHeaders } from '../lib/auth'
 import { useState } from 'react'
 import { domains, domainName, pairLangs, pairs, scenarios } from '../data/scenarios'
 import { loadGenerated, saveGenerated } from '../lib/storage'
@@ -22,10 +23,12 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
     setBusy(true); setError('')
     try {
       const res = await fetch('/api/generate', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ pair, domain: genDomain, level, topic, segments: level === 'Beginner' ? 3 : 4 }),
         signal: AbortSignal.timeout(60000),
       })
+      if (res.status === 401) throw new Error('Wrong or missing password. Enter it with the lock button at the top.')
+      if (res.status === 429) throw new Error('Daily AI limit reached. Try again tomorrow.')
       if (res.status === 503) throw new Error('Generation needs the AI server with an API key. Start it with: bash start.sh')
       if (!res.ok) throw new Error('The AI could not generate a scenario right now. Please try again.')
       const g = (await res.json()) as Pick<Scenario, 'title' | 'context' | 'segments'>

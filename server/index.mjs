@@ -3,6 +3,7 @@
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 // Tiny .env loader (no dependency): looks in server/ then the repo root.
@@ -131,12 +132,46 @@ async function generate(body) {
   return { pair, domain, level, ...validateScenario(raw) }
 }
 
+const PASSWORD = process.env.APP_PASSWORD || ''
+const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 60) // AI requests per visitor (IP) per day
+const DIST = path.join(here, '..', 'client', 'dist')
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' }
+const usage = new Map()
+
+function passwordOk(req) {
+  if (!PASSWORD) return true
+  const a = crypto.createHash('sha256').update(String(req.headers['x-app-password'] ?? '')).digest()
+  const b = crypto.createHash('sha256').update(PASSWORD).digest()
+  return crypto.timingSafeEqual(a, b)
+}
+function overLimit(req) {
+  const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim()
+  const day = new Date().toISOString().slice(0, 10)
+  const k = ip + '|' + day
+  for (const key of usage.keys()) if (!key.endsWith(day)) usage.delete(key)
+  const n = (usage.get(k) ?? 0) + 1
+  usage.set(k, n)
+  return n > DAILY_LIMIT
+}
+function serveStatic(req, res) {
+  let rel = decodeURIComponent((req.url ?? '/').split('?')[0])
+  let file = path.normalize(path.join(DIST, rel))
+  if (!file.startsWith(DIST)) { res.writeHead(403); return res.end() }
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html')
+  if (!fs.existsSync(file)) { res.writeHead(404); return res.end('Client not built. Run: cd client && npm run build') }
+  res.writeHead(200, { 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream' })
+  fs.createReadStream(file).pipe(res)
+}
+
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req) })
+  if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
   if (req.method !== 'POST' || (req.url !== '/api/assess' && req.url !== '/api/generate')) return send(404, { error: 'not found' })
+  if (!passwordOk(req)) return send(401, { error: 'password required' })
   if (!PROVIDER) return send(503, { error: 'Set GEMINI_API_KEY or ANTHROPIC_API_KEY' })
+  if (overLimit(req)) return send(429, { error: 'daily limit reached' })
   let raw = ''
   for await (const chunk of req) { raw += chunk; if (raw.length > 200_000) return send(413, { error: 'too large' }) }
   try { const body = JSON.parse(raw); send(200, req.url === '/api/generate' ? await generate(body) : await assess(body)) } catch (e) { console.error(e); send(500, { error: String(e.message ?? e) }) }
-}).listen(PORT, () => console.log(`Assessment server on :${PORT} (AI ${PROVIDER ? 'enabled via ' + PROVIDER : 'DISABLED - set GEMINI_API_KEY or ANTHROPIC_API_KEY'})`))
+}).listen(PORT, () => console.log(`Server on :${PORT} (AI ${PROVIDER ? 'enabled via ' + PROVIDER : 'DISABLED - set GEMINI_API_KEY or ANTHROPIC_API_KEY'}; password ${PASSWORD ? 'required' : 'off'})`))

@@ -1,3 +1,4 @@
+import { authHeaders, setPassword } from './lib/auth'
 import { useEffect, useState } from 'react'
 import './App.css'
 import Dashboard from './pages/Dashboard'
@@ -28,9 +29,18 @@ const nav: { page: Route['page']; icon: string; label: string }[] = [
 function App() {
   const [route, setRoute] = useState<Route>({ page: 'dashboard' })
   const [ai, setAi] = useState<boolean | null>(null)
+  const [locked, setLocked] = useState(false)
+  const [tick, setTick] = useState(0)
   useEffect(() => {
-    fetch('/api/health').then((r) => r.json()).then((h: { ai?: boolean }) => setAi(!!h.ai)).catch(() => setAi(false))
-  }, [])
+    fetch('/api/health', { headers: authHeaders() }).then((r) => r.json()).then((h: { ai?: boolean; locked?: boolean; unlocked?: boolean }) => {
+      setLocked(!!h.locked && !h.unlocked); setAi(!!h.ai && (!h.locked || !!h.unlocked))
+    }).catch(() => setAi(false))
+  }, [tick])
+  const unlock = () => {
+    const v = window.prompt('Password for AI scoring and scenario generation:')
+    if (v === null) return
+    setPassword(v.trim()); setTick((t) => t + 1)
+  }
   const go = (r: Route) => { setRoute(r); window.scrollTo(0, 0) }
 
   return (
@@ -60,7 +70,7 @@ function App() {
         <header className="topbar">
           <div className="mobile-brand">IS <strong>Interpreter Simulator</strong></div>
           <span className="workspace-label">PROFESSIONAL TRAINING WORKSPACE</span>
-          <div className="status"><span className={`status-dot ${ai ? '' : 'off'}`} /> {ai ? 'AI scoring on' : 'Local scoring'}</div>
+          <div className="status"><span className={`status-dot ${ai ? '' : 'off'}`} /> {ai ? 'AI scoring on' : 'Local scoring'}{locked && <button className="unlock" onClick={unlock}>🔒 Unlock AI</button>}</div>
         </header>
         <nav className="mobile-nav">
           {nav.map((n) => (

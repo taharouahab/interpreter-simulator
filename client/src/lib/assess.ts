@@ -1,3 +1,4 @@
+import { authHeaders } from './auth'
 import type { Assessment, Scenario, SegmentAttempt, SegmentScore } from '../types'
 
 const norm = (s: string) =>
@@ -67,7 +68,7 @@ export async function assess(scenario: Scenario, attempts: SegmentAttempt[]): Pr
   const local = assessLocal(scenario, attempts)
   try {
     const res = await fetch('/api/assess', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ scenario, attempts }),
       signal: AbortSignal.timeout(45000),
     })

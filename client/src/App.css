@@ -85,3 +85,5 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 .gen-panel select, .gen-panel input { display: block; width: 100%; margin-top: 6px; border: 1px solid #cfdadd; border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 13px; background: white; }
 .gen-topic { margin: 12px 0 16px; }
 .row.tight { margin-top: 0; }
+
+.unlock{margin-left:8px;padding:4px 10px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
