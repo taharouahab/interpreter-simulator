@@ -1,5 +1,6 @@
 import type { Scenario, DomainId, PairId } from '../types'
 import { loadGenerated } from '../lib/storage'
+import { extraAr, extraEnFr } from './extraScenarios'
 
 export const domains: { id: DomainId; icon: string; name: string; detail: string }[] = [
   { id: 'medical', icon: '✚', name: 'Medical', detail: 'Consultations, emergencies and patient care' },
@@ -10,7 +11,7 @@ export const domains: { id: DomainId; icon: string; name: string; detail: string
 
 const base = { pair: 'EN-FR' as const, sourceLang: 'en-GB', targetLang: 'fr-FR' }
 
-const enFr: Scenario[] = [
+const baseEnFr: Scenario[] = [
   {
     ...base, id: 'med-chest-pain', domain: 'medical', level: 'Beginner',
     title: 'Chest pain at the GP surgery',
@@ -84,7 +85,7 @@ const enFr: Scenario[] = [
 ]
 
 // ---- Arabic renderings (one entry per segment, terms aligned with the EN-FR term order) ----
-const ar: Record<string, { text: string; terms: string[] }[]> = {
+const baseAr: Record<string, { text: string; terms: string[] }[]> = {
   'med-chest-pain': [
     { text: 'صباح الخير. ما الذي أتى بك اليوم؟', terms: [] },
     { text: 'هل يمكنك وصف الألم؟ هل هو حاد، أم هو أقرب إلى ضغط في الصدر؟', terms: ['حاد', 'ضغط', 'الصدر'] },
@@ -109,6 +110,9 @@ const ar: Record<string, { text: string; terms: string[] }[]> = {
     { text: 'في حالة الحريق، أطلق جرس الإنذار، واستخدم أقرب مخرج طوارئ، وتوجه إلى نقطة التجمع. لا تستخدم المصاعد.', terms: ['الإنذار', 'مخرج طوارئ', 'نقطة التجمع'] },
   ],
 }
+
+const enFr: Scenario[] = [...baseEnFr, ...extraEnFr]
+const ar = { ...baseAr, ...extraAr }
 
 function derive(pair: PairId, suffix: string, sourceLang: string, label: string): Scenario[] {
   return enFr.map((sc) => ({
