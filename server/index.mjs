@@ -136,6 +136,46 @@ const PASSWORD = process.env.APP_PASSWORD || ''
 const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 60) // AI requests per visitor (IP) per day
 const DIST = path.join(here, '..', 'client', 'dist')
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' }
+const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '')
+const SB_KEY = process.env.SUPABASE_KEY || ''
+const SYNC_ON = !!(SB_URL && SB_KEY)
+const SYNC_LIMIT = Number(process.env.DAILY_SYNC_LIMIT || 300)
+const syncUsage = new Map()
+const sbHeaders = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'content-type': 'application/json' }
+
+function historyKey(name, code) {
+  return crypto.createHash('sha256').update(`v1:${name.trim().toLowerCase()}:${code}`).digest('hex')
+}
+function mergeById(a, b, cap) {
+  const seen = new Map()
+  for (const x of [...(Array.isArray(b) ? b : []), ...(Array.isArray(a) ? a : [])]) if (x && typeof x.id === 'string' && !seen.has(x.id)) seen.set(x.id, x)
+  return [...seen.values()].sort((p, q) => String(q.date ?? '').localeCompare(String(p.date ?? ''))).slice(0, cap)
+}
+async function syncHistory(body) {
+  const name = String(body.name ?? '').trim(), code = String(body.code ?? '')
+  if (name.length < 3 || name.length > 60 || code.length < 6 || code.length > 100) return { code: 400, body: { error: 'name needs 3+ characters and code 6+' } }
+  const key = historyKey(name, code)
+  const r = await fetch(`${SB_URL}/rest/v1/histories?key=eq.${key}&select=data`, { headers: sbHeaders })
+  if (!r.ok) throw new Error(`database read ${r.status}`)
+  const rows = await r.json()
+  const old = rows[0]?.data ?? {}
+  let sessions = mergeById(body.sessions, old.sessions, 100)
+  const generated = mergeById(body.generated, old.generated, 40)
+  while (sessions.length > 1 && JSON.stringify({ sessions, generated }).length > 1_500_000) sessions = sessions.slice(0, -1)
+  const data = { sessions, generated }
+  const w = await fetch(`${SB_URL}/rest/v1/histories`, { method: 'POST', headers: { ...sbHeaders, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ key, data, updated_at: new Date().toISOString() }) })
+  if (!w.ok) throw new Error(`database write ${w.status}`)
+  return { code: 200, body: { ...data, syncedAt: new Date().toISOString() } }
+}
+function overSyncLimit(req) {
+  const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim()
+  const day = new Date().toISOString().slice(0, 10)
+  for (const k of syncUsage.keys()) if (!k.endsWith(day)) syncUsage.delete(k)
+  const n = (syncUsage.get(ip + '|' + day) ?? 0) + 1
+  syncUsage.set(ip + '|' + day, n)
+  return n > SYNC_LIMIT
+}
+
 const usage = new Map()
 
 function passwordOk(req) {
@@ -165,8 +205,16 @@ function serveStatic(req, res) {
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req) })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
+  if (req.method === 'POST' && req.url === '/api/history/sync') {
+    if (!passwordOk(req)) return send(401, { error: 'password required' })
+    if (!SYNC_ON) return send(503, { error: 'sync not configured' })
+    if (overSyncLimit(req)) return send(429, { error: 'daily sync limit reached' })
+    let raw = ''
+    for await (const chunk of req) { raw += chunk; if (raw.length > 2_000_000) return send(413, { error: 'too large' }) }
+    try { const out = await syncHistory(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('sync failed:', String(e.message ?? e)); return send(500, { error: 'sync failed' }) }
+  }
   if (req.method !== 'POST' || (req.url !== '/api/assess' && req.url !== '/api/generate')) return send(404, { error: 'not found' })
   if (!passwordOk(req)) return send(401, { error: 'password required' })
   if (!PROVIDER) return send(503, { error: 'Set GEMINI_API_KEY or ANTHROPIC_API_KEY' })
@@ -174,4 +222,4 @@ http.createServer(async (req, res) => {
   let raw = ''
   for await (const chunk of req) { raw += chunk; if (raw.length > 200_000) return send(413, { error: 'too large' }) }
   try { const body = JSON.parse(raw); send(200, req.url === '/api/generate' ? await generate(body) : await assess(body)) } catch (e) { console.error(e); send(500, { error: String(e.message ?? e) }) }
-}).listen(PORT, () => console.log(`Server on :${PORT} (AI ${PROVIDER ? 'enabled via ' + PROVIDER : 'DISABLED - set GEMINI_API_KEY or ANTHROPIC_API_KEY'}; password ${PASSWORD ? 'required' : 'off'})`))
+}).listen(PORT, () => console.log(`Server on :${PORT} (AI ${PROVIDER ? 'enabled via ' + PROVIDER : 'DISABLED - set GEMINI_API_KEY or ANTHROPIC_API_KEY'}; password ${PASSWORD ? 'required' : 'off'}; sync ${SYNC_ON ? 'on' : 'off'})`))

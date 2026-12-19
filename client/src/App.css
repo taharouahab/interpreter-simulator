@@ -87,3 +87,8 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 .row.tight { margin-top: 0; }
 
 .unlock{margin-left:8px;padding:4px 10px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+
+.sync-panel{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.sync-panel .muted{margin:0;opacity:.75;font-size:.9em}
+.sync-row{display:flex;flex-wrap:wrap;gap:8px}
+.sync-row input{flex:1 1 150px;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit}

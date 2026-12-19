@@ -3,6 +3,7 @@ import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
 import { canListen, canSpeak, listen, speak } from '../lib/speech'
 import { saveSession } from '../lib/storage'
+import { getSync, syncNow } from '../lib/sync'
 import type { SegmentAttempt, Session } from '../types'
 import type { Route } from '../App'
 
@@ -54,6 +55,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     const assessment = await assess(scenario, all)
     const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment }
     saveSession(session)
+    const sync = getSync(); if (sync) void syncNow(sync)
     go({ page: 'assessment', sessionId: session.id })
   }
 

@@ -1,0 +1,8 @@
+-- Run once in Supabase: SQL Editor > New query > paste > Run.
+create table if not exists histories (
+  key text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+-- Lock the table: only the server's secret key can read or write it.
+alter table histories enable row level security;

@@ -16,3 +16,7 @@ services:
         value: "60"
       - key: NODE_VERSION
         value: "22"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
