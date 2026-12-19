@@ -6,3 +6,5 @@ create table if not exists histories (
 );
 -- Lock the table: only the server's secret key can read or write it.
 alter table histories enable row level security;
+-- Needed when "Grant API access to new tables automatically" is off:
+grant all on table public.histories to service_role;

@@ -141,7 +141,8 @@ const SB_KEY = process.env.SUPABASE_KEY || ''
 const SYNC_ON = !!(SB_URL && SB_KEY)
 const SYNC_LIMIT = Number(process.env.DAILY_SYNC_LIMIT || 300)
 const syncUsage = new Map()
-const sbHeaders = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'content-type': 'application/json' }
+// New-style keys (sb_secret_...) are not JWTs and go in `apikey` only; legacy JWT keys (eyJ...) also go in Authorization.
+const sbHeaders = { apikey: SB_KEY, ...(SB_KEY.startsWith('eyJ') ? { Authorization: `Bearer ${SB_KEY}` } : {}), 'content-type': 'application/json' }
 
 function historyKey(name, code) {
   return crypto.createHash('sha256').update(`v1:${name.trim().toLowerCase()}:${code}`).digest('hex')
