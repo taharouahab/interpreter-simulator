@@ -28,6 +28,18 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
           <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} />{a.delay !== null ? <Meter label="Delay / fluency" value={a.delay} /> : <p className="muted-note">Delay is not scored for typed answers. Dictate your interpretation to be scored on delay.</p>}
         </article>
       </div>
+      {session.protocol && (
+        <article className="panel protocol-card">
+          <div className="eyebrow">CALL PROTOCOL</div>
+          {([['Opening script', session.protocol.opening], ['Closing script', session.protocol.closing]] as const).map(([title, r]) => r && (
+            <div className="protocol-block" key={title}>
+              <strong>{title} · {r.checks.filter((c) => c.ok).length}/{r.checks.length}</strong>
+              {r.text && <blockquote>{r.text}</blockquote>}
+              <ul>{r.checks.map((c) => <li key={c.id} className={c.ok ? 'ok' : 'miss'}><span aria-hidden>{c.ok ? '✓' : '✗'}</span> {c.label}</li>)}</ul>
+            </div>
+          ))}
+        </article>
+      )}
       {a.priorities && a.priorities.length > 0 && (
         <article className="panel focus-card">
           <div className="eyebrow">FOCUS NEXT</div>

@@ -58,6 +58,10 @@ export interface Assessment {
   source: 'ai' | 'local'
 }
 
+export interface ProtocolCheck { id: string; label: string; ok: boolean }
+export interface ProtocolResult { text: string; checks: ProtocolCheck[] }
+export interface Protocol { opening?: ProtocolResult; closing?: ProtocolResult }
+
 export interface Session {
   id: string
   date: string
@@ -66,4 +70,5 @@ export interface Session {
   domain: DomainId
   attempts: SegmentAttempt[]
   assessment: Assessment
+  protocol?: Protocol     // opening and closing scripts, when practised
 }
