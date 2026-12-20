@@ -40,3 +40,10 @@ export function listen(lang: string, onText: (t: string) => void, onEnd: () => v
   r.start()
   return () => { try { r.stop() } catch { /* ignore */ } }
 }
+
+/** True when the device has no installed voice for this language (so the transcript should be shown). Unknown counts as available. */
+export function lacksVoice(lang: string): boolean {
+  if (!canSpeak) return true
+  const v = window.speechSynthesis.getVoices()
+  return v.length > 0 && !v.some((x) => x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()))
+}

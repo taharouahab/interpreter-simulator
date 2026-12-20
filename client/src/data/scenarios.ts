@@ -1,7 +1,8 @@
 import type { Scenario, DomainId, PairId } from '../types'
 import { loadGenerated } from '../lib/storage'
 import { extraAr, extraEnFr } from './extraScenarios'
-import { withReplies } from './replies'
+import { replies, withReplies } from './replies'
+import { arReplies } from './arReplies'
 
 export const domains: { id: DomainId; icon: string; name: string; detail: string }[] = [
   { id: 'medical', icon: '✚', name: 'Medical', detail: 'Consultations, emergencies and patient care' },
@@ -116,20 +117,37 @@ const enFr: Scenario[] = [...baseEnFr, ...extraEnFr]
 const ar = { ...baseAr, ...extraAr }
 
 function derive(pair: PairId, suffix: string, sourceLang: string, label: string): Scenario[] {
-  return enFr.map((sc) => ({
-    ...sc, id: sc.id + suffix, pair, sourceLang, targetLang: 'ar-SA',
-    context: sc.context.replace(/Interpret consecutively for the French-speaking patient and the doctor\./, 'Interpret consecutively between doctor and patient.').replace(/French/g, 'Arabic') + ' ' + label,
-    segments: sc.segments.map((g, i) => {
+  return enFr.map((sc) => {
+    const fr = pair === 'FR-AR'
+    const segs: Scenario['segments'] = sc.segments.map((g, i) => {
       const a = ar[sc.id][i]
-      const fr = pair === 'FR-AR'
       return {
         ...g,
         text: fr ? g.reference : g.text,
         reference: a.text,
         terms: g.terms.map((t, k) => ({ source: fr ? t.target : t.source, target: a.terms[k] })),
       }
-    }),
-  }))
+    })
+    // The Arabic-speaking party answers after every line; the interpreter renders it into English or French.
+    const out: Scenario['segments'] = []
+    segs.forEach((g, i) => {
+      out.push(g)
+      ;(replies[sc.id] ?? []).forEach((rp, k) => {
+        if (rp.after !== i) return
+        const a = arReplies[sc.id][k]
+        out.push({
+          speaker: rp.seg.speaker, back: true, text: a.text,
+          reference: fr ? rp.seg.text : rp.seg.reference,
+          terms: rp.seg.terms.map((t, j) => ({ source: a.terms[j], target: fr ? t.source : t.target })),
+        })
+      })
+    })
+    return {
+      ...sc, id: sc.id + suffix, pair, sourceLang, targetLang: 'ar-SA',
+      context: sc.context.replace(/Interpret consecutively for the French-speaking patient and the doctor\./, 'Interpret consecutively between doctor and patient.').replace(/French/g, 'Arabic') + ' ' + label + ` The other party also speaks, in Arabic: interpret into ${fr ? 'French' : 'English'} for them.`,
+      segments: out,
+    }
+  })
 }
 
 export const pairs: { id: PairId; label: string }[] = [

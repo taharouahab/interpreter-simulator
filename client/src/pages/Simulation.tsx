@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
-import { canListen, canSpeak, listen, speak } from '../lib/speech'
+import { canListen, canSpeak, lacksVoice, listen, speak } from '../lib/speech'
 import { checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
@@ -60,6 +60,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const play = () => {
     stopListen.current(); setRecording(false)
+    if (lacksVoice(speakLang)) setShowText(true)
     setPhase('playing'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false
     stopSpeak.current = speak(seg.text, speakLang, () => { endedAt.current = Date.now(); setPhase('answering') })
   }
