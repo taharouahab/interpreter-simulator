@@ -98,3 +98,6 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 .protocol-block blockquote{margin:8px 0;font-style:italic;opacity:.85}
 .protocol-block li.ok{color:#1a7f5a}
 .protocol-block li.miss{color:#b4501c}
+
+.hear{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.hear audio{width:100%;max-width:420px}

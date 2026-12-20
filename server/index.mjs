@@ -132,6 +132,25 @@ async function generate(body) {
   return { pair, domain, level, ...validateScenario(raw) }
 }
 
+
+// ---- Speech to text for the opening/closing scripts (Gemini only; audio is never stored) ----
+async function transcribe(body) {
+  const data = String(body.audio ?? '')
+  if (data.length < 200 || !/^[A-Za-z0-9+/=]+$/.test(data)) return { code: 400, body: { error: 'bad audio' } }
+  const r = await fetch(`${GEMINI_API}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'audio/wav', data } }, { text: 'Transcribe this English speech exactly as spoken, with normal punctuation. Return only the transcript text, nothing else. If there is no speech, return an empty string.' }] }],
+      generationConfig: { temperature: 0 },
+    }),
+  })
+  if (!r.ok) throw new Error(`Gemini API ${r.status}`)
+  const out = await r.json()
+  const text = (out.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '').trim().slice(0, 1000)
+  return { code: 200, body: { text } }
+}
+
 const PASSWORD = process.env.APP_PASSWORD || ''
 const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 60) // AI requests per visitor (IP) per day
 const DIST = path.join(here, '..', 'client', 'dist')
@@ -208,6 +227,14 @@ http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
   if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
+  if (req.method === 'POST' && req.url === '/api/transcribe') {
+    if (!passwordOk(req)) return send(401, { error: 'password required' })
+    if (PROVIDER !== 'gemini') return send(503, { error: 'transcription needs Gemini' })
+    if (overLimit(req)) return send(429, { error: 'daily limit reached' })
+    let raw = ''
+    for await (const chunk of req) { raw += chunk; if (raw.length > 2_500_000) return send(413, { error: 'too large' }) }
+    try { const out = await transcribe(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('transcribe failed:', String(e.message ?? e)); return send(500, { error: 'transcription failed' }) }
+  }
   if (req.method === 'POST' && req.url === '/api/history/sync') {
     if (!passwordOk(req)) return send(401, { error: 'password required' })
     if (!SYNC_ON) return send(503, { error: 'sync not configured' })
