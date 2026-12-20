@@ -154,11 +154,17 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         </div>
         {!canSpeak && <small className="warn">Your browser has no speech synthesis, so the transcript is shown instead.</small>}
 
-        <label className="field-label" htmlFor="ans">Your interpretation ({scenario.targetLang.slice(0, 2).toUpperCase()})</label>
-        <textarea id="ans" rows={4} dir={isRtl(scenario.targetLang) ? 'rtl' : 'ltr'} lang={scenario.targetLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Open the mic and interpret out loud, or type…' : 'Play the speaker first'}
+        {(() => {
+          const status = recording ? 'Speaking… tap when you are done' : phase === 'answering' ? (canListen ? 'Your turn: tap to speak, or type below' : 'Your turn: type below') : 'Waiting for the speaker'
+          const dot = <div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div>
+          const text = <div><strong>Interpreter · {scenario.targetLang.slice(0, 2).toUpperCase()}</strong><small>{status}</small></div>
+          return canListen
+            ? <button type="button" className="speaker speaker-btn" onClick={toggleMic} disabled={phase !== 'answering' || busy} aria-pressed={recording}>{dot}{text}</button>
+            : <div className="speaker">{dot}{text}</div>
+        })()}
+        <textarea id="ans" aria-label={`Interpreter (${scenario.targetLang.slice(0, 2).toUpperCase()}) - your interpretation`} rows={4} dir={isRtl(scenario.targetLang) ? 'rtl' : 'ltr'} lang={scenario.targetLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Tap Interpreter and speak, or type…' : 'Play the speaker first'}
           onChange={(e) => { typed.current = true; markFirstInput(); setAnswer(e.target.value) }} />
         <div className="row">
-          {canListen && <button className={`ghost-button ${recording ? 'rec' : ''}`} onClick={toggleMic} disabled={phase !== 'answering' || busy}>{recording ? '■ Close mic' : '🎙 Open mic'}</button>}
           <button className="primary-button" onClick={next} disabled={phase !== 'answering' || busy}>{busy ? 'Assessing…' : last ? 'Finish & assess' : 'Next segment'} <span>→</span></button>
         </div>
       </article>

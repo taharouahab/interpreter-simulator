@@ -25,7 +25,7 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
         </article>
         <article className="panel">
           <Meter label="Accuracy" value={a.accuracy} /><Meter label="Terminology" value={a.terminology} />
-          <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} />{a.delay !== null ? <Meter label="Delay / fluency" value={a.delay} /> : <p className="muted-note">Delay is not scored for typed answers. Open the mic and interpret out loud to be scored on delay.</p>}
+          <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} />{a.delay !== null ? <Meter label="Delay / fluency" value={a.delay} /> : <p className="muted-note">Delay is not scored for typed answers. Tap Interpreter and speak to be scored on delay.</p>}
         </article>
       </div>
       {session.protocol && (
