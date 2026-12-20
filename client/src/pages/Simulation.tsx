@@ -149,7 +149,17 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
       <p className="context">{scenario.context}</p>
 
       <article className="panel stage">
-        <div className="speaker"><div className={`speaker-dot ${phase === 'playing' ? 'live' : ''}`}>🔊</div><div><strong>{seg.speaker} · {code(speakLang)}</strong><small>{phase === 'playing' ? 'Speaking… take notes' : phase === 'answering' ? 'Your turn to interpret' : 'Listen, then interpret'}</small></div></div>
+        {(() => {
+          const req = scenario.segments.find((g) => !g.back)?.speaker ?? 'Speaker'
+          const oth = scenario.segments.find((g) => g.back)?.speaker ?? 'Other party'
+          const party = (name: string, lang: string, active: boolean) => (
+            <div className={`speaker ${active ? '' : 'idle'}`}>
+              <div className={`speaker-dot ${active && phase === 'playing' ? 'live' : ''}`}>🔊</div>
+              <div><strong>{name} · {code(lang)}</strong><small>{!active ? 'Listening' : phase === 'playing' ? 'Speaking… take notes' : phase === 'answering' ? 'Finished: your turn to interpret' : 'Next to speak: press Play'}</small></div>
+            </div>
+          )
+          return <>{party(req, scenario.sourceLang, !seg.back)}{party(oth, scenario.targetLang, !!seg.back)}</>
+        })()}
         {showText && <blockquote dir={isRtl(speakLang) ? 'rtl' : 'ltr'} lang={speakLang}>{seg.text}</blockquote>}
         <div className="row">
           <button className="primary-button" onClick={play} disabled={phase === 'playing' || busy}>{phase === 'idle' ? '▶ Play speaker' : '↻ Replay'}</button>

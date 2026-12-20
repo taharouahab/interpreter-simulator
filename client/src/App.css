@@ -105,3 +105,5 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 .speaker-btn{width:100%;background:none;border:1px solid transparent;border-radius:14px;padding:8px;margin:0 0 6px;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .speaker-btn:hover:not(:disabled){border-color:currentColor}
 .speaker-btn:disabled{cursor:default;opacity:.65}
+
+.speaker.idle{opacity:.5}
