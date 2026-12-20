@@ -1,4 +1,5 @@
 import type { Scenario, Segment } from '../types'
+import { closers } from './closers'
 
 /** Lines spoken by the French-speaking party. text is French, reference is the English interpretation. */
 const r = (speaker: string, text: string, reference: string, terms: [string, string][]): Segment =>
@@ -61,5 +62,7 @@ export function withReplies(sc: Scenario): Scenario {
   if (!rs) return sc
   const out: Segment[] = []
   sc.segments.forEach((g, i) => { out.push(g); rs.filter((x) => x.after === i).forEach((x) => out.push(x.seg)) })
+  const c = closers[sc.id]
+  if (c) out.push({ speaker: sc.segments[0].speaker, text: c.en, reference: c.fr, terms: c.terms.map(([en, fr]) => ({ source: en, target: fr })) })
   return { ...sc, segments: out, context: sc.context + ' The other party also speaks, in French: interpret into English for them.' }
 }
