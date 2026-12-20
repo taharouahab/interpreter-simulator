@@ -11,7 +11,7 @@ import type { ProtocolResult, SegmentAttempt, Session } from '../types'
 import type { Route } from '../App'
 
 type Phase = 'idle' | 'playing' | 'answering'
-type Stage = 'opening' | 'segments' | 'closing'
+type Stage = 'incoming' | 'opening' | 'segments' | 'closing'
 
 export default function Simulation({ scenarioId, go }: { scenarioId?: string; go: (r: Route) => void }) {
   const scenario = scenarioId ? getScenario(scenarioId) : undefined
@@ -23,7 +23,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [recording, setRecording] = useState(false)
   const [busy, setBusy] = useState(false)
   const [protocolOn, setProtocolOnState] = useState(getProtocolOn)
-  const [stage, setStage] = useState<Stage>('opening')
+  const [stage, setStage] = useState<Stage>('incoming')
   const [profile, setProfileState] = useState(getProfile)
   const [openText, setOpenText] = useState('')
   const [closeText, setCloseText] = useState('')
@@ -75,11 +75,38 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     go({ page: 'assessment', sessionId: session.id })
   }
 
+  const answerCall = () => {
+    setProtocolOn(protocolOn)
+    if (protocolOn) { setProfile(profile); setStage('opening') } else setStage('segments')
+  }
   const startCall = () => {
     stopListen.current(); setRecording(false)
-    setProtocolOn(protocolOn)
-    if (protocolOn) { setProfile(profile); setOpeningResult(checkOpening(openText, scenario.pair, profile)) }
+    if (protocolOn) setOpeningResult(checkOpening(openText, scenario.pair, profile))
     setStage('segments')
+  }
+
+  if (stage === 'incoming') {
+    return (
+      <section className="section">
+        <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Incoming call</span></div>
+        <div className="progress-bar"><div style={{ width: '0%' }} /></div>
+        <p className="context">{scenario.context}</p>
+        <article className="panel stage">
+          <div className="speaker"><div className="speaker-dot live">📞</div><div><strong>Incoming call</strong><small>A caller is connecting to the {scenario.pair.replace('-', ' → ')} interpreting line</small></div></div>
+          <label className="check"><input type="checkbox" checked={protocolOn} onChange={(e) => setProtocolOnState(e.target.checked)} /> Practise the opening script when I answer, and the closing script at the end</label>
+          {protocolOn && (
+            <>
+              <div className="sync-row">
+                <input id="prof-name" placeholder="Your name" value={profile.name} onChange={(e) => setProfileState({ ...profile, name: e.target.value })} autoComplete="off" />
+                <input id="prof-id" placeholder="Your interpreter ID" value={profile.id} onChange={(e) => setProfileState({ ...profile, id: e.target.value })} autoComplete="off" />
+              </div>
+              <small className="muted">Saved on this device and used to check your script.</small>
+            </>
+          )}
+          <div className="row"><button className="primary-button" onClick={answerCall}>📞 Answer the call <span>→</span></button></div>
+        </article>
+      </section>
+    )
   }
 
   if (stage === 'opening') {
@@ -87,22 +114,11 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
       <section className="section">
         <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Opening script</span></div>
         <div className="progress-bar"><div style={{ width: '0%' }} /></div>
-        <p className="context">{scenario.context}</p>
         <article className="panel stage">
-          <label className="check"><input type="checkbox" checked={protocolOn} onChange={(e) => setProtocolOnState(e.target.checked)} /> Practise the opening script now and the closing script at the end</label>
-          {protocolOn && (
-            <>
-              <p>A caller connects. Greet them and introduce yourself the way you do at the start of a call, in English.</p>
-              <div className="sync-row">
-                <input id="prof-name" placeholder="Your name" value={profile.name} onChange={(e) => setProfileState({ ...profile, name: e.target.value })} autoComplete="off" />
-                <input id="prof-id" placeholder="Your interpreter ID" value={profile.id} onChange={(e) => setProfileState({ ...profile, id: e.target.value })} autoComplete="off" />
-              </div>
-              <small className="muted">Saved on this device and used to check your script.</small>
-              <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-              <ScriptRecorder id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} />
-            </>
-          )}
-          <div className="row"><button className="primary-button" onClick={startCall} disabled={protocolOn && openText.trim().length < 5}>Start the call <span>→</span></button></div>
+          <p>You have answered the call. Greet the caller and introduce yourself the way you do at the start of a call, in English.</p>
+          <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
+          <ScriptRecorder id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} />
+          <div className="row"><button className="primary-button" onClick={startCall} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>
       </section>
     )
@@ -114,10 +130,10 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Closing script</span></div>
         <div className="progress-bar"><div style={{ width: '100%' }} /></div>
         <article className="panel stage">
-          <p>The interpreting is finished. Close the call the way you do in real life, in English.</p>
+          <p>The parties are done. Close the call the way you do in real life, in English, before you hang up.</p>
           <p className="muted">Say it out loud: record your voice, then listen back.</p>
           <ScriptRecorder id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for…" example={closingExample} disabled={busy} />
-          <div className="row"><button className="primary-button" onClick={() => { stopListen.current(); setRecording(false); void finish(attempts) }} disabled={busy || closeText.trim().length < 3}>{busy ? 'Assessing…' : 'Finish & assess'} <span>→</span></button></div>
+          <div className="row"><button className="primary-button" onClick={() => { stopListen.current(); setRecording(false); void finish(attempts) }} disabled={busy || closeText.trim().length < 3}>{busy ? 'Assessing…' : 'End the call & assess'} <span>→</span></button></div>
         </article>
       </section>
     )
