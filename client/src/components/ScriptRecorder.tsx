@@ -55,10 +55,15 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
 
   return (
     <>
+      {(() => {
+        const can = canRecord || canListen
+        const status = busy ? 'Transcribing…' : recording ? 'Speaking… tap when you are done' : !can ? 'Type your script below' : url ? 'Tap to record again' : 'Your turn: tap to speak'
+        const inner = <><div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div><div><strong>Interpreter</strong><small>{status}</small></div></>
+        return can
+          ? <button type="button" className="speaker speaker-btn" onClick={canRecord ? toggle : dictate} disabled={disabled || busy} aria-pressed={recording}>{inner}</button>
+          : <div className="speaker">{inner}</div>
+      })()}
       <div className="row">
-        {canRecord
-          ? <button className={`ghost-button ${recording ? 'rec' : ''}`} onClick={toggle} disabled={disabled || busy}>{recording ? '■ Stop recording' : url ? '↻ Record again' : '● Record your voice'}</button>
-          : canListen && <button className={`ghost-button ${recording ? 'rec' : ''}`} onClick={dictate} disabled={disabled}>{recording ? '■ Close mic' : '🎙 Open mic'}</button>}
         <button className="ghost-button" onClick={() => setShowExample(!showExample)}>{showExample ? 'Hide example' : 'Show example'}</button>
       </div>
       {showExample && <blockquote>{example}</blockquote>}
