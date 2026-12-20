@@ -102,23 +102,32 @@ Create ONE realistic scenario in the ${DOMAINS[domain]} domain for the language 
 Difficulty: ${level} - ${LEVELS[level]}.
 ${topic ? `Topic requested by the trainee: ${topic}` : 'Choose a realistic, specific situation.'}
 
-A single professional speaks in ${src}, in ${segments} consecutive segments that follow a natural conversation. Use role labels for speakers (e.g. "Doctor", "Officer"), never real people's names.
-For each segment give a faithful model interpretation in ${tgt} (professional register; "vous" in French) and 2-3 key terms. Each key term must literally appear in the ${src} segment and its ${tgt} equivalent must literally appear in the ${tgt} interpretation.
+This is a three-party call: a professional who speaks ${src}, another person who speaks only ${tgt}, and the interpreter between them. Write ${segments} turns. In each turn the professional speaks in ${src} (the interpreter renders it into ${tgt} for the other person), and then the other person answers in ${tgt} (the interpreter renders that into ${src}). The answers must respond naturally to what was just said, so the dialogue progresses. Use role labels for speakers (e.g. "Doctor" and "Patient", "Officer" and "Witness"), never real people's names.
+For the professional's line give a faithful model interpretation in ${tgt} (professional register; "vous" in French). For the other person's answer give a faithful model interpretation in ${src}. Give 2-3 key terms for each line: the "source" term must literally appear in the line as spoken, and its "target" equivalent must literally appear in the model interpretation.
 
 Return ONLY JSON, no markdown, exactly this shape:
-{"title":"short scenario title in English","context":"1-2 sentences in English describing the setting and the interpreter's role","segments":[{"speaker":"role","text":"${src} utterance","reference":"${tgt} model interpretation","terms":[{"source":"term in ${src}","target":"term in ${tgt}"}]}]}`
+{"title":"short scenario title in English","context":"1-2 sentences in English describing the setting and the interpreter's role","turns":[{"speaker":"professional role","text":"${src} utterance","reference":"${tgt} model interpretation","terms":[{"source":"term in ${src}","target":"term in ${tgt}"}],"reply":{"speaker":"other person role","text":"${tgt} utterance answering it","reference":"${src} model interpretation","terms":[{"source":"term in ${tgt}","target":"term in ${src}"}]}}]}`
 }
 
 const clean = (x) => (typeof x === 'string' ? x.trim() : '')
 
 function validateScenario(raw) {
-  const segments = (Array.isArray(raw.segments) ? raw.segments : []).map((g) => {
+  const line = (g, back) => {
     const text = clean(g.text), reference = clean(g.reference)
     const terms = (Array.isArray(g.terms) ? g.terms : [])
       .map((t) => ({ source: clean(t.source), target: clean(t.target) }))
       .filter((t) => t.source && t.target && text.toLowerCase().includes(t.source.toLowerCase()) && reference.toLowerCase().includes(t.target.toLowerCase()))
-    return { speaker: clean(g.speaker) || 'Speaker', text, reference, terms }
-  }).filter((g) => g.text && g.reference)
+    return { speaker: clean(g.speaker) || (back ? 'Other party' : 'Speaker'), ...(back ? { back: true } : {}), text, reference, terms }
+  }
+  const turns = Array.isArray(raw.turns) ? raw.turns : Array.isArray(raw.segments) ? raw.segments : []
+  const segments = []
+  for (const t of turns) {
+    if (!t || typeof t !== 'object') continue
+    const a = line(t, false)
+    if (!a.text || !a.reference) continue
+    segments.push(a)
+    if (t.reply && typeof t.reply === 'object') { const r = line(t.reply, true); if (r.text && r.reference) segments.push(r) }
+  }
   if (segments.length < 2) throw new Error('The model returned too few usable segments')
   return { title: clean(raw.title) || 'Generated scenario', context: clean(raw.context), segments }
 }
