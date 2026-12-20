@@ -8,7 +8,7 @@ export default function Terminology() {
   const [q, setQ] = useState('')
   const [quiz, setQuiz] = useState(false)
   const [revealed, setRevealed] = useState<Set<string>>(new Set())
-  const rows = useMemo(() => scenarios.flatMap((s) => s.segments.flatMap((g) => g.terms.map((t) => ({ ...t, domain: s.domain, pair: s.pair }))))
+  const rows = useMemo(() => scenarios.flatMap((s) => s.segments.flatMap((g) => g.terms.map((t) => ({ ...(g.back ? { ...t, source: t.target, target: t.source } : t), domain: s.domain, pair: s.pair }))))
       .filter((r, i, arr) => arr.findIndex((x) => x.source === r.source && x.domain === r.domain && x.pair === r.pair) === i)
     .filter((r) => r.pair === pair && (filter === 'all' || r.domain === filter) && (r.source + r.target).toLowerCase().includes(q.toLowerCase())), [filter, q, pair])
   return (

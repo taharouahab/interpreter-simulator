@@ -29,7 +29,8 @@ export function delayScore(sec: number): number {
 export function assessLocal(scenario: Scenario, attempts: SegmentAttempt[]): Assessment {
   const segments: SegmentScore[] = scenario.segments.map((seg, i) => {
     const a = attempts.find((x) => x.segmentIndex === i)
-    const arabic = scenario.targetLang.startsWith('ar')
+    const outLang = seg.back ? scenario.sourceLang : scenario.targetLang
+    const arabic = outLang.startsWith('ar')
     const fix = (x: string) => (arabic ? stripAl(norm(x)) : norm(x))
     const answer = fix(a?.answer ?? '')
     if (!answer) {
@@ -38,11 +39,13 @@ export function assessLocal(scenario: Scenario, attempts: SegmentAttempt[]): Ass
     const refTokens = fix(seg.reference).split(' ').filter((w) => w.length > (arabic ? 2 : 3))
     const ansSet = new Set(answer.split(' '))
     const accuracy = refTokens.length ? clamp((refTokens.filter((w) => ansSet.has(w)).length / refTokens.length) * 100 + 8) : 80
-    const missing = seg.terms.filter((t) => !answer.includes(fix(t.target))).map((t) => t.target)
+    // A term ending in the Arabic ta marbuta also matches its attached forms (حقيبة -> حقيبتك).
+    const has = (t: string) => { const f = fix(t); return answer.includes(f) || (f.length > 4 && f.endsWith('ه') && answer.includes(f.slice(0, -1))) }
+    const missing = seg.terms.filter((t) => !has(t.target)).map((t) => t.target)
     const terminology = seg.terms.length ? clamp(((seg.terms.length - missing.length) / seg.terms.length) * 100) : 100
     const ratio = answer.split(' ').length / Math.max(1, fix(seg.reference).split(' ').length)
     const completeness = clamp(ratio >= 1 ? 100 - Math.max(0, ratio - 1.5) * 40 : ratio * 110)
-    const informal = !arabic && /\b(tu|ton|ta|tes|toi)\b/.test(answer)
+    const informal = outLang.startsWith('fr') && /\b(tu|ton|ta|tes|toi)\b/.test(answer)
     const register = informal ? 55 : 90
     const bits: string[] = []
     if (missing.length) bits.push(`Missing or different terms: ${missing.join(', ')}.`)

@@ -41,19 +41,22 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   }
   const seg = scenario.segments[index]
   const last = index === scenario.segments.length - 1
+  const code = (l: string) => l.slice(0, 2).toUpperCase()
+  const speakLang = seg.back ? scenario.targetLang : scenario.sourceLang
+  const answerLang = seg.back ? scenario.sourceLang : scenario.targetLang
 
   const markFirstInput = () => { if (delay.current === null) delay.current = Math.round((Date.now() - endedAt.current) / 100) / 10 }
 
   const play = () => {
     stopListen.current(); setRecording(false)
     setPhase('playing'); setAnswer(''); delay.current = null; typed.current = false
-    stopSpeak.current = speak(seg.text, scenario.sourceLang, () => { endedAt.current = Date.now(); setPhase('answering') })
+    stopSpeak.current = speak(seg.text, speakLang, () => { endedAt.current = Date.now(); setPhase('answering') })
   }
 
   const toggleMic = () => {
     if (recording) { stopListen.current(); setRecording(false); return }
     setRecording(true)
-    stopListen.current = listen(scenario.targetLang, (t) => { markFirstInput(); setAnswer(t) }, () => setRecording(false))
+    stopListen.current = listen(answerLang, (t) => { markFirstInput(); setAnswer(t) }, () => setRecording(false))
   }
 
   const next = async () => {
@@ -146,8 +149,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
       <p className="context">{scenario.context}</p>
 
       <article className="panel stage">
-        <div className="speaker"><div className={`speaker-dot ${phase === 'playing' ? 'live' : ''}`}>🔊</div><div><strong>{seg.speaker}</strong><small>{phase === 'playing' ? 'Speaking… take notes' : phase === 'answering' ? 'Your turn to interpret' : 'Listen, then interpret'}</small></div></div>
-        {showText && <blockquote dir={isRtl(scenario.sourceLang) ? 'rtl' : 'ltr'}>{seg.text}</blockquote>}
+        <div className="speaker"><div className={`speaker-dot ${phase === 'playing' ? 'live' : ''}`}>🔊</div><div><strong>{seg.speaker} · {code(speakLang)}</strong><small>{phase === 'playing' ? 'Speaking… take notes' : phase === 'answering' ? 'Your turn to interpret' : 'Listen, then interpret'}</small></div></div>
+        {showText && <blockquote dir={isRtl(speakLang) ? 'rtl' : 'ltr'} lang={speakLang}>{seg.text}</blockquote>}
         <div className="row">
           <button className="primary-button" onClick={play} disabled={phase === 'playing' || busy}>{phase === 'idle' ? '▶ Play speaker' : '↻ Replay'}</button>
           {canSpeak && <label className="check"><input type="checkbox" checked={showText} onChange={(e) => setShowText(e.target.checked)} /> Show transcript</label>}
@@ -155,14 +158,14 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         {!canSpeak && <small className="warn">Your browser has no speech synthesis, so the transcript is shown instead.</small>}
 
         {(() => {
-          const status = recording ? 'Speaking… tap when you are done' : phase === 'answering' ? (canListen ? 'Your turn: tap to speak, or type below' : 'Your turn: type below') : 'Waiting for the speaker'
+          const status = recording ? 'Speaking… tap when you are done' : phase === 'answering' ? (canListen ? `Your turn: interpret into ${code(answerLang)}, tap to speak or type` : `Your turn: interpret into ${code(answerLang)}, type below`) : 'Waiting for the speaker'
           const dot = <div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div>
           const text = <div><strong>Interpreter · EN ↔ {scenario.targetLang.slice(0, 2).toUpperCase()}</strong><small>{status}</small></div>
           return canListen
             ? <button type="button" className="speaker speaker-btn" onClick={toggleMic} disabled={phase !== 'answering' || busy} aria-pressed={recording}>{dot}{text}</button>
             : <div className="speaker">{dot}{text}</div>
         })()}
-        <textarea id="ans" aria-label={`Interpreter (${scenario.targetLang.slice(0, 2).toUpperCase()}) - your interpretation`} rows={4} dir={isRtl(scenario.targetLang) ? 'rtl' : 'ltr'} lang={scenario.targetLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Tap Interpreter and speak, or type…' : 'Play the speaker first'}
+        <textarea id="ans" aria-label={`Interpreter (${code(answerLang)}) - your interpretation`} rows={4} dir={isRtl(answerLang) ? 'rtl' : 'ltr'} lang={answerLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Tap Interpreter and speak, or type…' : 'Play the speaker first'}
           onChange={(e) => { typed.current = true; markFirstInput(); setAnswer(e.target.value) }} />
         <div className="row">
           <button className="primary-button" onClick={next} disabled={phase !== 'answering' || busy}>{busy ? 'Assessing…' : last ? 'Finish & assess' : 'Next segment'} <span>→</span></button>

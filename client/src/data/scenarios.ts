@@ -1,6 +1,7 @@
 import type { Scenario, DomainId, PairId } from '../types'
 import { loadGenerated } from '../lib/storage'
 import { extraAr, extraEnFr } from './extraScenarios'
+import { withReplies } from './replies'
 
 export const domains: { id: DomainId; icon: string; name: string; detail: string }[] = [
   { id: 'medical', icon: '✚', name: 'Medical', detail: 'Consultations, emergencies and patient care' },
@@ -138,7 +139,7 @@ export const pairs: { id: PairId; label: string }[] = [
 ]
 
 export const scenarios: Scenario[] = [
-  ...enFr,
+  ...enFr.map(withReplies),
   ...derive('EN-AR', '-ar', 'en-GB', 'Source language: English. Target: Arabic.'),
   ...derive('FR-AR', '-fr-ar', 'fr-FR', 'Source language: French. Target: Arabic.'),
 ]

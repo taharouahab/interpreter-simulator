@@ -53,13 +53,13 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
         return (
           <article className="panel seg-review" key={s.segmentIndex}>
             <div className="eyebrow">SEGMENT {s.segmentIndex + 1} · ACCURACY {s.accuracy} · TERMS {s.terminology}{att && !att.typed ? ` · DELAY ${att.delaySec}s` : ''}</div>
-            {seg && <p><strong>Speaker:</strong> <span dir={isRtl(scenario!.sourceLang) ? 'rtl' : 'ltr'}>{seg.text}</span></p>}
-            <p><strong>You:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{att?.answer || <em>(no answer)</em>}</span></p>
-            {seg && <p className="ref"><strong>Reference:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{seg.reference}</span></p>}
+            {seg && <p><strong>Speaker:</strong> <span dir={isRtl(seg.back ? scenario!.targetLang : scenario!.sourceLang) ? 'rtl' : 'ltr'}>{seg.text}</span></p>}
+            <p><strong>You:</strong> <span dir={scenario && isRtl(seg?.back ? scenario.sourceLang : scenario.targetLang) ? 'rtl' : 'ltr'}>{att?.answer || <em>(no answer)</em>}</span></p>
+            {seg && <p className="ref"><strong>Reference:</strong> <span dir={scenario && isRtl(seg?.back ? scenario.sourceLang : scenario.targetLang) ? 'rtl' : 'ltr'}>{seg.reference}</span></p>}
             <p className="feedback">{s.feedback}</p>
             {([['Omitted', s.omissions, 'omit'], ['Added', s.additions, 'add'], ['Distorted', s.distortions, 'dist']] as const).map(([label, items, cls]) =>
               items && items.length > 0 ? <div className="issue-row" key={label}><span className={`issue-tag ${cls}`}>{label}</span> <span dir="auto">{items.join(' · ')}</span></div> : null)}
-            {s.corrected && <p className="suggest"><strong>Suggested rendering:</strong> <span dir={scenario && isRtl(scenario.targetLang) ? 'rtl' : 'ltr'}>{s.corrected}</span></p>}
+            {s.corrected && <p className="suggest"><strong>Suggested rendering:</strong> <span dir={scenario && isRtl(seg?.back ? scenario.sourceLang : scenario.targetLang) ? 'rtl' : 'ltr'}>{s.corrected}</span></p>}
             {s.missingTerms.length > 0 && <div className="language-list" dir="auto">{s.missingTerms.map((t) => <span key={t}>{t}</span>)}</div>}
           </article>
         )

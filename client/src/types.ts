@@ -6,6 +6,7 @@ export interface Term { source: string; target: string; note?: string }
 
 export interface Segment {
   speaker: string        // who is speaking
+  back?: boolean         // spoken by the other party in the target language; interpret back into the source language
   text: string           // source-language utterance
   reference: string      // model interpretation (target language)
   terms: Term[]          // key terms expected in the interpretation

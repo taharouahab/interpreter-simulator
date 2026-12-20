@@ -29,14 +29,15 @@ const API = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com'
 function prompt({ scenario, attempts }) {
   const rows = scenario.segments.map((s, i) => {
     const a = attempts.find((x) => x.segmentIndex === i)
-    return `Segment ${i}\nSpeaker (${scenario.sourceLang}): ${s.text}\nReference (${scenario.targetLang}): ${s.reference}\nKey terms: ${s.terms.map((t) => `${t.source} = ${t.target}`).join('; ') || 'none'}\nTrainee interpretation: ${a?.answer?.trim() || '(nothing)'}`
+    const from = s.back ? scenario.targetLang : scenario.sourceLang, to = s.back ? scenario.sourceLang : scenario.targetLang
+    return `Segment ${i}\nSpeaker (${from}): ${s.text}\nReference (${to}): ${s.reference}\nKey terms: ${s.terms.map((t) => `${t.source} = ${t.target}`).join('; ') || 'none'}\nTrainee interpretation: ${a?.answer?.trim() || '(nothing)'}`
   }).join('\n\n')
   return `You are a strict, experienced interpreter trainer assessing consecutive interpreting (${scenario.pair}) in the ${scenario.domain} domain.
 Context: ${scenario.context}
 
 METHOD for each segment:
 1. Break the speaker's utterance into meaning units (facts, numbers, names, questions, instructions, and modality such as "must" vs "may").
-2. Compare the trainee's interpretation to those units. Judge meaning, not word-for-word match: valid synonyms and alternative renderings are correct.
+2. Compare the trainee's interpretation to those units. Each segment states its own direction: the trainee interprets from the speaker's language into the reference language. Judge meaning, not word-for-word match: valid synonyms and alternative renderings are correct.
 3. List OMISSIONS (units left out), ADDITIONS (information not in the source) and DISTORTIONS (meaning changed: wrong term, number, tense, modality, or a question turned into a statement). Quote or paraphrase each briefly.
 
 SCORING (0-100) - be strict and calibrated:
@@ -49,7 +50,7 @@ SCORING (0-100) - be strict and calibrated:
 ${rows}
 
 Return ONLY JSON, no markdown, exactly this shape:
-{"summary":"2-3 sentences of overall feedback in English","priorities":["the 2-3 most important things to practise next, in English"],"segments":[{"segmentIndex":0,"accuracy":0,"terminology":0,"completeness":0,"register":0,"missingTerms":["key terms missed or wrong"],"omissions":["..."],"additions":["..."],"distortions":["..."],"corrected":"a stronger interpretation in the target language, or empty string if the segment scored 95+","feedback":"one or two specific sentences in English"}]}
+{"summary":"2-3 sentences of overall feedback in English","priorities":["the 2-3 most important things to practise next, in English"],"segments":[{"segmentIndex":0,"accuracy":0,"terminology":0,"completeness":0,"register":0,"missingTerms":["key terms missed or wrong"],"omissions":["..."],"additions":["..."],"distortions":["..."],"corrected":"a stronger interpretation in the target language, or empty string if the segment scored 95+ (in the language the trainee interpreted into for that segment)","feedback":"one or two specific sentences in English"}]}
 Include one entry per segment, in order. Use empty arrays when there is nothing to list.`
 }
 
