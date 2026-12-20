@@ -117,7 +117,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <article className="panel stage">
           <p>You have answered the call. Greet the caller and introduce yourself the way you do at the start of a call, in English.</p>
           <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-          <ScriptRecorder id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} />
+          <ScriptRecorder id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} />
           <div className="row"><button className="primary-button" onClick={startCall} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>
       </section>
@@ -132,7 +132,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <article className="panel stage">
           <p>The parties are done. Close the call the way you do in real life, in English, before you hang up.</p>
           <p className="muted">Say it out loud: record your voice, then listen back.</p>
-          <ScriptRecorder id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for…" example={closingExample} disabled={busy} />
+          <ScriptRecorder id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for…" example={closingExample} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} />
           <div className="row"><button className="primary-button" onClick={() => { stopListen.current(); setRecording(false); void finish(attempts) }} disabled={busy || closeText.trim().length < 3}>{busy ? 'Assessing…' : 'End the call & assess'} <span>→</span></button></div>
         </article>
       </section>
@@ -157,7 +157,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         {(() => {
           const status = recording ? 'Speaking… tap when you are done' : phase === 'answering' ? (canListen ? 'Your turn: tap to speak, or type below' : 'Your turn: type below') : 'Waiting for the speaker'
           const dot = <div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div>
-          const text = <div><strong>Interpreter · {scenario.targetLang.slice(0, 2).toUpperCase()}</strong><small>{status}</small></div>
+          const text = <div><strong>Interpreter · EN ↔ {scenario.targetLang.slice(0, 2).toUpperCase()}</strong><small>{status}</small></div>
           return canListen
             ? <button type="button" className="speaker speaker-btn" onClick={toggleMic} disabled={phase !== 'answering' || busy} aria-pressed={recording}>{dot}{text}</button>
             : <div className="speaker">{dot}{text}</div>
