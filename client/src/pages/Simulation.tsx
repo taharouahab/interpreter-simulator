@@ -155,10 +155,10 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         {!canSpeak && <small className="warn">Your browser has no speech synthesis, so the transcript is shown instead.</small>}
 
         <label className="field-label" htmlFor="ans">Your interpretation ({scenario.targetLang.slice(0, 2).toUpperCase()})</label>
-        <textarea id="ans" rows={4} dir={isRtl(scenario.targetLang) ? 'rtl' : 'ltr'} lang={scenario.targetLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Speak with the microphone or type…' : 'Play the speaker first'}
+        <textarea id="ans" rows={4} dir={isRtl(scenario.targetLang) ? 'rtl' : 'ltr'} lang={scenario.targetLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Open the mic and interpret out loud, or type…' : 'Play the speaker first'}
           onChange={(e) => { typed.current = true; markFirstInput(); setAnswer(e.target.value) }} />
         <div className="row">
-          {canListen && <button className={`ghost-button ${recording ? 'rec' : ''}`} onClick={toggleMic} disabled={phase !== 'answering' || busy}>{recording ? '■ Stop recording' : '🎙 Dictate'}</button>}
+          {canListen && <button className={`ghost-button ${recording ? 'rec' : ''}`} onClick={toggleMic} disabled={phase !== 'answering' || busy}>{recording ? '■ Close mic' : '🎙 Open mic'}</button>}
           <button className="primary-button" onClick={next} disabled={phase !== 'answering' || busy}>{busy ? 'Assessing…' : last ? 'Finish & assess' : 'Next segment'} <span>→</span></button>
         </div>
       </article>
