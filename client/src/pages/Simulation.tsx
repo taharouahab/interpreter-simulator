@@ -33,8 +33,19 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const typed = useRef(false)
   const stopSpeak = useRef<() => void>(() => {})
   const stopListen = useRef<() => void>(() => {})
+  const answerRef = useRef('')
+  const autoRef = useRef(false)
+  const playRef = useRef<() => void>(() => {})
 
   useEffect(() => () => { stopSpeak.current(); stopListen.current() }, [])
+  // The call flows on its own: after each answer the next speaker is played automatically.
+  useEffect(() => {
+    if (stage === 'segments' && autoRef.current) {
+      autoRef.current = false
+      const t = setTimeout(() => playRef.current(), 500)
+      return () => clearTimeout(t)
+    }
+  }, [index, stage])
 
   if (!scenario) {
     return <section className="section"><div className="panel"><h2>Simulation room</h2><p>Pick a scenario from the library to begin.</p><button className="primary-button" onClick={() => go({ page: 'library' })}>Open scenario library <span>→</span></button></div></section>
@@ -49,21 +60,29 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const play = () => {
     stopListen.current(); setRecording(false)
-    setPhase('playing'); setAnswer(''); delay.current = null; typed.current = false
+    setPhase('playing'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false
     stopSpeak.current = speak(seg.text, speakLang, () => { endedAt.current = Date.now(); setPhase('answering') })
   }
 
+  playRef.current = play
+
   const toggleMic = () => {
-    if (recording) { stopListen.current(); setRecording(false); return }
+    if (recording) {
+      // Second tap: stop, let the last words arrive, then hand over to the next speaker.
+      stopListen.current(); setRecording(false)
+      setTimeout(() => { const t = answerRef.current.trim(); if (t) void next(t) }, 600)
+      return
+    }
     setRecording(true)
-    stopListen.current = listen(answerLang, (t) => { markFirstInput(); setAnswer(t) }, () => setRecording(false))
+    stopListen.current = listen(answerLang, (t) => { markFirstInput(); answerRef.current = t; setAnswer(t) }, () => setRecording(false))
   }
 
-  const next = async () => {
+  const next = async (said?: string) => {
     stopListen.current(); setRecording(false)
-    const all = [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer, typed: typed.current, delaySec: delay.current ?? Math.round((Date.now() - endedAt.current) / 100) / 10 }]
+    const given = typeof said === 'string' ? said : answer
+    const all = [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer: given, typed: typed.current, delaySec: delay.current ?? Math.round((Date.now() - endedAt.current) / 100) / 10 }]
     setAttempts(all)
-    if (!last) { setIndex(index + 1); setPhase('idle'); setAnswer(''); delay.current = null; typed.current = false; return }
+    if (!last) { autoRef.current = true; setIndex(index + 1); setPhase('idle'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false; return }
     if (protocolOn) { setStage('closing'); return }
     await finish(all)
   }
@@ -80,11 +99,12 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const answerCall = () => {
     setProtocolOn(protocolOn)
-    if (protocolOn) { setProfile(profile); setStage('opening') } else setStage('segments')
+    if (protocolOn) { setProfile(profile); setStage('opening') } else { autoRef.current = true; setStage('segments') }
   }
   const startCall = () => {
     stopListen.current(); setRecording(false)
     if (protocolOn) setOpeningResult(checkOpening(openText, scenario.pair, profile))
+    autoRef.current = true
     setStage('segments')
   }
 
@@ -168,7 +188,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         {!canSpeak && <small className="warn">Your browser has no speech synthesis, so the transcript is shown instead.</small>}
 
         {(() => {
-          const status = recording ? 'Speaking… tap when you are done' : phase === 'answering' ? (canListen ? `Your turn: interpret into ${code(answerLang)}, tap to speak or type` : `Your turn: interpret into ${code(answerLang)}, type below`) : 'Waiting for the speaker'
+          const status = recording ? 'Speaking… tap again when you are done and the call moves on' : phase === 'answering' ? (canListen ? `Your turn: interpret into ${code(answerLang)}, tap to speak or type` : `Your turn: interpret into ${code(answerLang)}, type below`) : 'Waiting for the speaker'
           const dot = <div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div>
           const text = <div><strong>Interpreter · EN ↔ {scenario.targetLang.slice(0, 2).toUpperCase()}</strong><small>{status}</small></div>
           return canListen
@@ -176,9 +196,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             : <div className="speaker">{dot}{text}</div>
         })()}
         <textarea id="ans" aria-label={`Interpreter (${code(answerLang)}) - your interpretation`} rows={4} dir={isRtl(answerLang) ? 'rtl' : 'ltr'} lang={answerLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Tap Interpreter and speak, or type…' : 'Play the speaker first'}
-          onChange={(e) => { typed.current = true; markFirstInput(); setAnswer(e.target.value) }} />
+          onChange={(e) => { typed.current = true; markFirstInput(); answerRef.current = e.target.value; setAnswer(e.target.value) }} />
         <div className="row">
-          <button className="primary-button" onClick={next} disabled={phase !== 'answering' || busy}>{busy ? 'Assessing…' : last ? 'Finish & assess' : 'Next segment'} <span>→</span></button>
+          <button className="primary-button" onClick={() => void next()} disabled={phase !== 'answering' || busy}>{busy ? 'Assessing…' : last ? 'Finish & assess' : 'Next segment'} <span>→</span></button>
         </div>
       </article>
     </section>
