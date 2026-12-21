@@ -4,7 +4,7 @@ import { canRecord, startRecording, toWavBase64 } from '../lib/recorder'
 import { canListen, listen } from '../lib/speech'
 import { setTake, type TakeKind } from '../lib/takes'
 
-interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: string) => void }
+interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: Promise<string>) => void }
 
 /** Record your own voice, hear it back, and get an editable transcript for the protocol checklist. */
 export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', kind, auto = false, onAuto }: Props) {
@@ -22,8 +22,9 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
 
   useEffect(() => () => { stop.current(); clearTimeout(silenceRef.current) }, [])
 
-  const transcribe = async (blob: Blob) => {
+  const transcribe = async (blob: Blob): Promise<string> => {
     setBusy(true); setMsg('')
+    let result = ''
     try {
       const audio = await toWavBase64(blob)
       const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ audio }), signal: AbortSignal.timeout(30000) })
@@ -32,9 +33,10 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
       else if (!res.ok) setMsg('Could not transcribe this time. Type what you said below.')
       else {
         const { text } = (await res.json()) as { text?: string }
-        if (text) { onChange(text); setMsg('Check the transcript and correct it if needed.'); if (autoRef.current) onAutoRef.current?.(text) } else setMsg('No speech detected. Record again, or type your script.')
+        if (text) { result = text; onChange(text); setMsg('Check the transcript and correct it if needed.') } else setMsg('No speech detected. Record again, or type your script.')
       }
     } catch { setMsg('Could not transcribe this time. Type what you said below.') } finally { setBusy(false) }
+    return result
   }
 
   const toggle = async () => {
@@ -44,8 +46,10 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
       stop.current = await startRecording((rec) => {
         setRecording(false)
         urlRef.current = rec.url; setUrl(rec.url); setTake(kind, rec.url)
-        void transcribe(rec.blob)
-      }, 40000, auto ? 2200 : 0)
+        // Hands-free: the call moves on the moment your voice ends; the transcript finishes in the background.
+        const pending = transcribe(rec.blob)
+        if (autoRef.current) onAutoRef.current?.(pending)
+      }, 40000, auto ? 1800 : 0)
       setRecording(true)
     } catch { setMsg('Microphone not available. Allow microphone access in your browser, or type your script.') }
   }
@@ -57,7 +61,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
     stop.current = listen('en-US', (t) => {
       onChange(t)
       clearTimeout(silenceRef.current)
-      if (autoRef.current) silenceRef.current = setTimeout(() => { stop.current(); setRecording(false); if (t.trim()) onAutoRef.current?.(t.trim()) }, 2200)
+      if (autoRef.current) silenceRef.current = setTimeout(() => { stop.current(); setRecording(false); if (t.trim()) onAutoRef.current?.(Promise.resolve(t.trim())) }, 2200)
     }, () => setRecording(false))
   }
 

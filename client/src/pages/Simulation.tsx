@@ -29,7 +29,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [profile, setProfileState] = useState(getProfile)
   const [openText, setOpenText] = useState('')
   const [closeText, setCloseText] = useState('')
-  const [openingResult, setOpeningResult] = useState<ProtocolResult | undefined>()
+  const openingP = useRef<Promise<ProtocolResult | undefined>>(Promise.resolve(undefined))
   const endedAt = useRef(0)
   const delay = useRef<number | null>(null)
   const typed = useRef(false)
@@ -114,10 +114,11 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     await finish(all)
   }
 
-  const finish = async (all: SegmentAttempt[], closing?: string) => {
+  const finish = async (all: SegmentAttempt[], closing?: Promise<string>) => {
     setBusy(true)
-    const assessment = await assess(scenario, all)
-    const protocol = protocolOn ? { opening: openingResult, closing: checkClosing(closing ?? closeText) } : undefined
+    // The assessment and the closing transcript are produced in parallel.
+    const [assessment, closeTxt, opening] = await Promise.all([assess(scenario, all), closing ?? Promise.resolve(closeText), openingP.current])
+    const protocol = protocolOn ? { opening, closing: checkClosing(closeTxt) } : undefined
     const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment, ...(protocol ? { protocol } : {}) }
     saveSession(session)
     const sync = getSync(); if (sync) void syncNow(sync)
@@ -129,9 +130,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     setProtocolOn(protocolOn)
     if (protocolOn) { setProfile(profile); setStage('opening') } else { autoRef.current = true; setStage('segments') }
   }
-  const startCall = (said?: string) => {
+  const startCall = (said?: Promise<string>) => {
     stopListen.current(); setRecording(false)
-    if (protocolOn) setOpeningResult(checkOpening(said ?? openText, scenario.pair, profile))
+    if (protocolOn) openingP.current = (said ?? Promise.resolve(openText)).then((t) => checkOpening(t, scenario.pair, profile))
     autoRef.current = true
     setStage('segments')
   }
