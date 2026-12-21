@@ -30,7 +30,12 @@ export interface SegmentAttempt {
   answer: string
   delaySec: number       // time from end of speaker audio to first input
   typed?: boolean        // answer was typed (delay is not meaningful)
+  repeats?: number       // times the interpreter asked the speaker to repeat
+  slowed?: number        // times the interpreter asked the speaker to slow down
+  condition?: Conditions // line condition for this segment
 }
+
+export type Conditions = 'clear' | 'fast' | 'noisy' | 'mixed'
 
 export interface SegmentScore {
   segmentIndex: number
@@ -72,4 +77,6 @@ export interface Session {
   attempts: SegmentAttempt[]
   assessment: Assessment
   protocol?: Protocol     // opening and closing scripts, when practised
+  conditions?: Conditions // line conditions chosen for the call
+  durationSec?: number    // how long the call lasted
 }

@@ -18,6 +18,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const startedRef = useRef(false)
   const quietMs = 1800 // how long you must be quiet before your script counts as finished
   const audioEl = useRef<HTMLAudioElement>(null)
+  const typeRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const listening = useRef(false)
   const heldRef = useRef({ cancelled: false })
   const [holding, setHolding] = useState(false)
@@ -25,7 +26,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const autoRef = useRef(auto); autoRef.current = auto
   const onAutoRef = useRef(onAuto); onAutoRef.current = onAuto
 
-  useEffect(() => () => { stop.current(); clearTimeout(silenceRef.current); heldRef.current.cancelled = true }, [])
+  useEffect(() => () => { stop.current(); clearTimeout(silenceRef.current); clearTimeout(typeRef.current); heldRef.current.cancelled = true }, [])
 
   // After the opening script the screen stays for at least 3 s, showing the transcript and your recording,
   // so you can play yourself back. If you start playing it, the call waits until it ends.
@@ -116,7 +117,14 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
       {holding && <div className="row"><small className="muted" role="status">Connecting you to the call in a moment. Play your recording and read the transcript if you like.</small><button className="ghost-button" onClick={stayHere}>Stay here</button></div>}
       {msg && <small className="muted" role="status">{msg}</small>}
       <label className="field-label" htmlFor={id}>Transcript (you can edit it)</label>
-      <textarea id={id} rows={3} lang="en" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} disabled={disabled} />
+      <textarea id={id} rows={3} lang="en" value={value} placeholder={placeholder} disabled={disabled} enterKeyHint="send"
+        onChange={(e) => {
+          onChange(e.target.value)
+          clearTimeout(typeRef.current)
+          // Hands-free: a typed script moves the call on after a short pause or Enter.
+          if (autoRef.current && !recording && !holding && e.target.value.trim().length >= 5) typeRef.current = setTimeout(() => onAutoRef.current?.(Promise.resolve(e.target.value.trim())), 5000)
+        }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && autoRef.current && value.trim().length >= 5) { e.preventDefault(); clearTimeout(typeRef.current); onAutoRef.current?.(Promise.resolve(e.currentTarget.value.trim())) } }} />
     </>
   )
 }

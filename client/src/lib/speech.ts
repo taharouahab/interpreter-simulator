@@ -2,12 +2,12 @@ import { authHeaders } from './auth'
 
 export const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
 
-export function speak(text: string, lang: string, onEnd: () => void): () => void {
+export function speak(text: string, lang: string, onEnd: () => void, rate = 0.95): () => void {
   if (!canSpeak) { onEnd(); return () => {} }
   window.speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text)
   u.lang = lang
-  u.rate = 0.95
+  u.rate = rate
   let done = false
   // Some browsers never fire onend; fall back to an estimated duration.
   const timer = setTimeout(() => finish(), text.split(/\s+/).length * 600 + 4000)
@@ -81,19 +81,20 @@ const wantsBetter = (lang: string) => lang.toLowerCase().startsWith('ar') && !be
 export function warmVoice(text: string, lang: string) { if (wantsBetter(lang)) void fetchClip(text, lang) }
 
 /** Speak with the natural voice when available (Arabic), otherwise with the device voice. */
-export function speakNice(text: string, lang: string, onEnd: () => void): () => void {
-  if (!wantsBetter(lang)) return speak(text, lang, onEnd)
+export function speakNice(text: string, lang: string, onEnd: () => void, rate = 0.95): () => void {
+  if (!wantsBetter(lang)) return speak(text, lang, onEnd, rate)
   let stopped = false
   let audio: HTMLAudioElement | null = null
   let fallback: (() => void) | null = null
   const finish = () => { if (!stopped) { stopped = true; onEnd() } }
   void fetchClip(text, lang).then((src) => {
     if (stopped) return
-    if (!src) { fallback = speak(text, lang, finish); return }
+    if (!src) { fallback = speak(text, lang, finish, rate); return }
     audio = new Audio(src)
+    audio.playbackRate = Math.min(2, Math.max(0.5, rate / 0.95))
     audio.onended = finish
-    audio.onerror = () => { audio = null; if (!stopped) fallback = speak(text, lang, finish) }
-    audio.play().catch(() => { audio = null; if (!stopped) fallback = speak(text, lang, finish) })
+    audio.onerror = () => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate) }
+    audio.play().catch(() => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate) })
   })
   return () => { stopped = true; audio?.pause(); fallback?.() }
 }

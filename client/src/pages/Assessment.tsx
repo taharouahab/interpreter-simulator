@@ -29,6 +29,18 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
           <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} />{a.delay !== null ? <Meter label="Delay / fluency" value={a.delay} /> : <p className="muted-note">Delay is not scored for typed answers. Tap Interpreter and speak to be scored on delay.</p>}
         </article>
       </div>
+      {(session.durationSec !== undefined || session.conditions) && (() => {
+        const helped = session.attempts.reduce((n, x) => n + (x.repeats ?? 0), 0)
+        const slowed = session.attempts.reduce((n, x) => n + (x.slowed ?? 0), 0)
+        const mm = session.durationSec !== undefined ? `${Math.floor(session.durationSec / 60)}:${String(session.durationSec % 60).padStart(2, '0')}` : null
+        return (
+          <article className="panel">
+            <div className="eyebrow">THE CALL</div>
+            <p>{mm && <>Duration <strong>{mm}</strong> · </>}Line: <strong>{{ clear: 'clear', fast: 'fast speaker', noisy: 'noisy line', mixed: 'mixed conditions' }[session.conditions ?? 'clear']}</strong> · Asked to repeat <strong>{helped}</strong> · Asked to slow down <strong>{slowed}</strong></p>
+            <p className="muted-note">Asking a speaker to repeat or slow down is a normal professional tool: use it rather than guess. If you ask on nearly every segment, work on note-taking and retention.</p>
+          </article>
+        )
+      })()}
       {session.protocol && (
         <article className="panel protocol-card">
           <div className="eyebrow">CALL PROTOCOL</div>
@@ -54,7 +66,7 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
         const att = session.attempts.find((x) => x.segmentIndex === s.segmentIndex)
         return (
           <article className="panel seg-review" key={s.segmentIndex}>
-            <div className="eyebrow">SEGMENT {s.segmentIndex + 1} · ACCURACY {s.accuracy} · TERMS {s.terminology}{att && !att.typed ? ` · DELAY ${att.delaySec}s` : ''}</div>
+            <div className="eyebrow">SEGMENT {s.segmentIndex + 1} · ACCURACY {s.accuracy} · TERMS {s.terminology}{att && !att.typed ? ` · DELAY ${att.delaySec}s` : ''}{att?.repeats ? ` · REPEATED ×${att.repeats}` : ''}{att?.slowed ? ` · SLOWED ×${att.slowed}` : ''}{att?.condition && att.condition !== 'clear' ? ` · ${att.condition === 'fast' ? 'FAST SPEAKER' : 'NOISY LINE'}` : ''}</div>
             {seg && <p><strong>Speaker:</strong> <span dir={isRtl(seg.back ? scenario!.targetLang : scenario!.sourceLang) ? 'rtl' : 'ltr'}>{seg.text}</span></p>}
             <p><strong>You:</strong> <span dir={scenario && isRtl(seg?.back ? scenario.sourceLang : scenario.targetLang) ? 'rtl' : 'ltr'}>{att?.answer || <em>(no answer)</em>}</span></p>
             {seg && <p className="ref"><strong>Reference:</strong> <span dir={scenario && isRtl(seg?.back ? scenario.sourceLang : scenario.targetLang) ? 'rtl' : 'ltr'}>{seg.reference}</span></p>}

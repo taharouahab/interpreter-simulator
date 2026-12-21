@@ -2,18 +2,32 @@ import { useEffect, useRef, useState } from 'react'
 import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
-import { canRecord } from '../lib/recorder'
 import { clearTakes } from '../lib/takes'
 import { canListen, canSpeak, lacksVoice, listen, speakNice, warmVoice } from '../lib/speech'
 import { checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
 import { getSync, syncNow } from '../lib/sync'
-import type { ProtocolResult, SegmentAttempt, Session } from '../types'
+import { startNoise } from '../lib/noise'
+import type { Conditions, ProtocolResult, SegmentAttempt, Session } from '../types'
 import type { Route } from '../App'
 
 type Phase = 'idle' | 'playing' | 'answering'
 type Stage = 'incoming' | 'opening' | 'segments' | 'closing'
+
+const AGENCY: Record<string, string> = {
+  medical: 'City General Hospital · Patient services',
+  legal: 'Metropolitan Police · Custody suite',
+  community: 'Riverside Community Services',
+  hse: 'Northfield Industrial Site · Safety office',
+}
+const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
+  { id: 'clear', label: 'Clear line', hint: 'Normal pace, good connection' },
+  { id: 'fast', label: 'Fast speaker', hint: 'The speakers talk quickly' },
+  { id: 'noisy', label: 'Noisy line', hint: 'Background noise on the line' },
+  { id: 'mixed', label: 'Mixed', hint: 'Conditions change during the call' },
+]
+const callerId = (id: string) => '+44 7700 900' + String(Array.from(id).reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1000, 7)).padStart(3, '0')
 
 export default function Simulation({ scenarioId, go }: { scenarioId?: string; go: (r: Route) => void }) {
   const scenario = scenarioId ? getScenario(scenarioId) : undefined
@@ -29,6 +43,11 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [profile, setProfileState] = useState(getProfile)
   const [openText, setOpenText] = useState('')
   const [closeText, setCloseText] = useState('')
+  const [conditions, setConditions] = useState<Conditions>('clear')
+  const [elapsed, setElapsed] = useState(0)
+  const callStart = useRef(0)
+  const helps = useRef({ repeat: 0, slow: 0 })
+  const stopNoise = useRef<() => void>(() => {})
   const openingP = useRef<Promise<ProtocolResult | undefined>>(Promise.resolve(undefined))
   const endedAt = useRef(0)
   const delay = useRef<number | null>(null)
@@ -45,7 +64,13 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const handsFreeRef = useRef(handsFree)
   handsFreeRef.current = handsFree
 
-  useEffect(() => () => { stopSpeak.current(); stopListen.current(); clearTimeout(silenceTimer.current) }, [])
+  useEffect(() => () => { stopSpeak.current(); stopListen.current(); stopNoise.current(); clearTimeout(silenceTimer.current) }, [])
+  useEffect(() => {
+    if (stage !== 'segments') return
+    if (!callStart.current) callStart.current = Date.now()
+    const t = setInterval(() => setElapsed(Math.round((Date.now() - callStart.current) / 1000)), 1000)
+    return () => clearInterval(t)
+  }, [stage])
   useEffect(() => {
     const nx = scenario?.segments[index + 1]
     if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang)
@@ -70,18 +95,28 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const markFirstInput = () => { if (delay.current === null) delay.current = Math.round((Date.now() - endedAt.current) / 100) / 10 }
 
-  const play = () => {
-    stopListen.current(); setRecording(false)
+  const condition = (i: number): Conditions => (conditions === 'mixed' ? (['clear', 'fast', 'noisy'] as const)[i % 3] : conditions)
+  const cur = condition(index)
+
+  // mode: 'first' plays the line; 'repeat' and 'slow' are the interpreter asking the speaker to repeat or slow down.
+  const play = (mode: 'first' | 'repeat' | 'slow' = 'first') => {
+    stopListen.current(); micOn.current = false; setRecording(false)
+    stopSpeak.current(); stopNoise.current()
+    if (mode === 'repeat') helps.current.repeat++
+    if (mode === 'slow') helps.current.slow++
     if (lacksVoice(speakLang)) setShowText(true)
     setPhase('playing'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false
     advancing.current = false; clearTimeout(silenceTimer.current)
-    stopSpeak.current = speakNice(seg.text, speakLang, () => { endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) })
+    const rate = mode === 'slow' ? 0.72 : cur === 'fast' ? 1.3 : 0.95
+    if (cur === 'noisy') stopNoise.current = startNoise()
+    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate)
   }
 
-  playRef.current = play
+  playRef.current = () => play('first')
 
   // The interpreter's turn: the mic opens by itself, and when you stop speaking the call moves on.
   const SILENCE_MS = 2200
+  const TYPE_IDLE_MS = 5000 // typed answers: the call moves on after this long without a keystroke
   const finishSpeech = () => {
     clearTimeout(silenceTimer.current)
     if (advancing.current) return
@@ -107,9 +142,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const next = async (said?: string) => {
     stopListen.current(); micOn.current = false; setRecording(false); clearTimeout(silenceTimer.current)
     const given = typeof said === 'string' ? said : answer
-    const all = [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer: given, typed: typed.current, delaySec: delay.current ?? Math.round((Date.now() - endedAt.current) / 100) / 10 }]
+    const all = [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer: given, typed: typed.current, repeats: helps.current.repeat, slowed: helps.current.slow, condition: cur, delaySec: delay.current ?? Math.round((Date.now() - endedAt.current) / 100) / 10 }]
     setAttempts(all)
-    if (!last) { autoRef.current = true; setIndex(index + 1); setPhase('idle'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false; advancing.current = false; return }
+    if (!last) { autoRef.current = true; setIndex(index + 1); setPhase('idle'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false; advancing.current = false; helps.current = { repeat: 0, slow: 0 }; return }
     if (protocolOn) { setStage('closing'); return }
     await finish(all)
   }
@@ -119,10 +154,19 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     // The assessment and the closing transcript are produced in parallel.
     const [assessment, closeTxt, opening] = await Promise.all([assess(scenario, all), closing ?? Promise.resolve(closeText), openingP.current])
     const protocol = protocolOn ? { opening, closing: checkClosing(closeTxt) } : undefined
-    const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment, ...(protocol ? { protocol } : {}) }
+    const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment, conditions, durationSec: callStart.current ? Math.round((Date.now() - callStart.current) / 1000) : undefined, ...(protocol ? { protocol } : {}) }
     saveSession(session)
     const sync = getSync(); if (sync) void syncNow(sync)
     go({ page: 'assessment', sessionId: session.id })
+  }
+
+  const hangUp = () => {
+    stopSpeak.current(); stopListen.current(); stopNoise.current(); micOn.current = false; setRecording(false); clearTimeout(silenceTimer.current)
+    const said = answerRef.current.trim()
+    const all = said ? [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer: said, typed: typed.current, repeats: helps.current.repeat, slowed: helps.current.slow, condition: cur, delaySec: delay.current ?? 0 }] : attempts
+    if (!all.length) { go({ page: 'library' }); return }
+    setAttempts(all)
+    if (protocolOn) setStage('closing'); else void finish(all)
   }
 
   const answerCall = () => {
@@ -137,16 +181,25 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     setStage('segments')
   }
 
-  const handsFreeToggle = canListen || canRecord ? <label className="check"><input type="checkbox" checked={handsFree} onChange={(e) => { setHandsFreeState(e.target.checked); setHandsFree(e.target.checked) }} /> Hands-free: the mic opens by itself and the call moves on when you stop speaking</label> : null
+  const handsFreeToggle = <label className="check"><input type="checkbox" checked={handsFree} onChange={(e) => { setHandsFreeState(e.target.checked); setHandsFree(e.target.checked) }} /> Hands-free: the mic opens by itself, and the call moves on when you stop speaking or finish typing (Enter, or a short pause)</label>
 
   if (stage === 'incoming') {
     return (
       <section className="section">
         <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Incoming call</span></div>
         <div className="progress-bar"><div style={{ width: '0%' }} /></div>
-        <p className="context">{scenario.context}</p>
         <article className="panel stage">
-          <div className="speaker"><div className="speaker-dot live">📞</div><div><strong>Incoming call</strong><small>A caller is connecting to the {scenario.pair.replace('-', ' → ')} interpreting line</small></div></div>
+          <div className="speaker"><div className="speaker-dot live">📞</div><div><strong>Incoming call · ringing…</strong><small>{AGENCY[scenario.domain] ?? 'Interpreting request'}</small></div></div>
+          <div className="brief">
+            <div className="eyebrow">JOB BRIEFING</div>
+            <p><strong>Caller ID:</strong> {callerId(scenario.id)}<br /><strong>Language line:</strong> {scenario.pair.replace('-', ' → ')} · consecutive, by phone<br /><strong>Expect:</strong> about {scenario.segments.length} exchanges, around {Math.max(2, Math.round(scenario.segments.length * 0.7))} minutes</p>
+            <p>{scenario.context}</p>
+          </div>
+          <div>
+            <div className="eyebrow">LINE CONDITIONS</div>
+            <div className="chips">{CONDITIONS.map((c) => <button key={c.id} type="button" className={`chip ${conditions === c.id ? 'on' : ''}`} title={c.hint} onClick={() => setConditions(c.id)}>{c.label}</button>)}</div>
+            <small className="muted">{CONDITIONS.find((c) => c.id === conditions)?.hint}</small>
+          </div>
           <label className="check"><input type="checkbox" checked={protocolOn} onChange={(e) => setProtocolOnState(e.target.checked)} /> Practise the opening script when I answer, and the closing script at the end</label>
           {protocolOn && (
             <>
@@ -197,9 +250,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   return (
     <section className="section">
-      <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Segment {index + 1} / {scenario.segments.length}</span></div>
+      <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Segment {index + 1} / {scenario.segments.length} · ⏱ {String(Math.floor(elapsed / 60)).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}</span></div>
       <div className="progress-bar"><div style={{ width: `${(index / scenario.segments.length) * 100}%` }} /></div>
-      <p className="context">{scenario.context}</p>
+      <p className="context">{scenario.context}{cur !== 'clear' && <> <span className="cond-tag">{cur === 'fast' ? '⚡ Fast speaker' : '📶 Noisy line'}</span></>}</p>
 
       <article className="panel stage">
         {(() => {
@@ -215,10 +268,15 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         })()}
         {showText && <blockquote dir={isRtl(speakLang) ? 'rtl' : 'ltr'} lang={speakLang}>{seg.text}</blockquote>}
         <div className="row">
-          <button className="primary-button" onClick={play} disabled={phase === 'playing' || busy}>{phase === 'idle' ? '▶ Play speaker' : '↻ Replay'}</button>
+          {phase === 'idle'
+            ? <button className="primary-button" onClick={() => play('first')} disabled={busy}>▶ Play speaker</button>
+            : <>
+                <button className="primary-button" onClick={() => play('repeat')} disabled={phase === 'playing' || busy}>↻ Ask to repeat</button>
+                <button className="ghost-button" onClick={() => play('slow')} disabled={phase === 'playing' || busy}>🐢 Ask to slow down</button>
+              </>}
           {canSpeak && <label className="check"><input type="checkbox" checked={showText} onChange={(e) => setShowText(e.target.checked)} /> Show transcript</label>}
         </div>
-        {canListen && <label className="check"><input type="checkbox" checked={handsFree} onChange={(e) => { setHandsFreeState(e.target.checked); setHandsFree(e.target.checked) }} /> Hands-free: the mic opens by itself and the call moves on when you stop speaking</label>}
+        {<label className="check"><input type="checkbox" checked={handsFree} onChange={(e) => { setHandsFreeState(e.target.checked); setHandsFree(e.target.checked) }} /> Hands-free: the mic opens by itself, and the call moves on when you stop speaking or finish typing (Enter, or a short pause)</label>}
         {!canSpeak && <small className="warn">Your browser has no speech synthesis, so the transcript is shown instead.</small>}
 
         {(() => {
@@ -230,9 +288,10 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             : <div className="speaker">{dot}{text}</div>
         })()}
         <textarea id="ans" aria-label={`Interpreter (${code(answerLang)}) - your interpretation`} rows={4} dir={isRtl(answerLang) ? 'rtl' : 'ltr'} lang={answerLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Tap Interpreter and speak, or type…' : 'Play the speaker first'}
-          onChange={(e) => { typed.current = true; markFirstInput(); answerRef.current = e.target.value; setAnswer(e.target.value) }} />
+          onChange={(e) => { typed.current = true; markFirstInput(); if (micOn.current) { stopListen.current(); micOn.current = false; setRecording(false) } answerRef.current = e.target.value; setAnswer(e.target.value); clearTimeout(silenceTimer.current); if (handsFreeRef.current && e.target.value.trim().length >= 3) silenceTimer.current = setTimeout(finishSpeech, TYPE_IDLE_MS) }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && handsFreeRef.current && answerRef.current.trim()) { e.preventDefault(); finishSpeech() } }} enterKeyHint="send" />
         <div className="row">
           <button className="primary-button" onClick={() => void next()} disabled={phase !== 'answering' || busy}>{busy ? 'Assessing…' : last ? 'Finish & assess' : 'Next segment'} <span>→</span></button>
+          <button className="ghost-button hang" onClick={hangUp} disabled={busy}>☎ Hang up</button>
         </div>
       </article>
     </section>
