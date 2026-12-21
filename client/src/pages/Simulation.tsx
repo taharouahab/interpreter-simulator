@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
+import { canRecord } from '../lib/recorder'
 import { canListen, canSpeak, lacksVoice, listen, speakNice, warmVoice } from '../lib/speech'
 import { checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
@@ -112,10 +113,10 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     await finish(all)
   }
 
-  const finish = async (all: SegmentAttempt[]) => {
+  const finish = async (all: SegmentAttempt[], closing?: string) => {
     setBusy(true)
     const assessment = await assess(scenario, all)
-    const protocol = protocolOn ? { opening: openingResult, closing: checkClosing(closeText) } : undefined
+    const protocol = protocolOn ? { opening: openingResult, closing: checkClosing(closing ?? closeText) } : undefined
     const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment, ...(protocol ? { protocol } : {}) }
     saveSession(session)
     const sync = getSync(); if (sync) void syncNow(sync)
@@ -126,12 +127,14 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     setProtocolOn(protocolOn)
     if (protocolOn) { setProfile(profile); setStage('opening') } else { autoRef.current = true; setStage('segments') }
   }
-  const startCall = () => {
+  const startCall = (said?: string) => {
     stopListen.current(); setRecording(false)
-    if (protocolOn) setOpeningResult(checkOpening(openText, scenario.pair, profile))
+    if (protocolOn) setOpeningResult(checkOpening(said ?? openText, scenario.pair, profile))
     autoRef.current = true
     setStage('segments')
   }
+
+  const handsFreeToggle = canListen || canRecord ? <label className="check"><input type="checkbox" checked={handsFree} onChange={(e) => { setHandsFreeState(e.target.checked); setHandsFree(e.target.checked) }} /> Hands-free: the mic opens by itself and the call moves on when you stop speaking</label> : null
 
   if (stage === 'incoming') {
     return (
@@ -165,8 +168,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <article className="panel stage">
           <p>You have answered the call. Greet the caller and introduce yourself the way you do at the start of a call, in English.</p>
           <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-          <ScriptRecorder id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} />
-          <div className="row"><button className="primary-button" onClick={startCall} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
+          <ScriptRecorder id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
+          {handsFreeToggle}
+          <div className="row"><button className="primary-button" onClick={() => startCall()} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>
       </section>
     )
@@ -180,7 +184,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <article className="panel stage">
           <p>The parties are done. Close the call the way you do in real life, in English, before you hang up.</p>
           <p className="muted">Say it out loud: record your voice, then listen back.</p>
-          <ScriptRecorder id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for…" example={closingExample} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} />
+          <ScriptRecorder id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for…" example={closingExample} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => { stopListen.current(); setRecording(false); void finish(attempts, t) }} />
+          {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => { stopListen.current(); setRecording(false); void finish(attempts) }} disabled={busy || closeText.trim().length < 3}>{busy ? 'Assessing…' : 'End the call & assess'} <span>→</span></button></div>
         </article>
       </section>

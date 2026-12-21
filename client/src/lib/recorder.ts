@@ -3,19 +3,40 @@ export const canRecord = typeof window !== 'undefined' && !!navigator.mediaDevic
 export interface Recording { blob: Blob; url: string }
 
 /** Starts recording the microphone. Returns a stop function; onStop receives the finished recording. */
-export async function startRecording(onStop: (r: Recording) => void, maxMs = 40000): Promise<() => void> {
+export async function startRecording(onStop: (r: Recording) => void, maxMs = 40000, silenceMs = 0): Promise<() => void> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  let vad: ReturnType<typeof setInterval> | undefined
+  let vctx: AudioContext | undefined
   const rec = new MediaRecorder(stream)
   const chunks: Blob[] = []
   let timer: ReturnType<typeof setTimeout>
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
   rec.onstop = () => {
-    clearTimeout(timer)
+    clearTimeout(timer); if (vad) clearInterval(vad); void vctx?.close()
     stream.getTracks().forEach((t) => t.stop())
     const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' })
     onStop({ blob, url: URL.createObjectURL(blob) })
   }
   rec.start()
+  // Optional hands-free mode: stop by itself once the speaker has talked and then gone quiet.
+  if (silenceMs > 0) {
+    try {
+      vctx = new AudioContext()
+      const an = vctx.createAnalyser(); an.fftSize = 1024
+      vctx.createMediaStreamSource(stream).connect(an)
+      const buf = new Float32Array(an.fftSize)
+      const t0 = Date.now(); let lastVoice = 0
+      vad = setInterval(() => {
+        an.getFloatTimeDomainData(buf)
+        let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i]
+        const now = Date.now()
+        if (Math.sqrt(sum / buf.length) > 0.02) lastVoice = now
+        const quiet = (lastVoice ? now - lastVoice : 0) >= silenceMs
+        const never = !lastVoice && now - t0 > 12000
+        if ((quiet || never) && rec.state === 'recording') rec.stop()
+      }, 100)
+    } catch { /* no analyser: the trainee stops it by tapping */ }
+  }
   timer = setTimeout(() => { if (rec.state === 'recording') rec.stop() }, maxMs)
   return () => { if (rec.state === 'recording') rec.stop() }
 }

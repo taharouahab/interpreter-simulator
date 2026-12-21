@@ -3,10 +3,10 @@ import { authHeaders } from '../lib/auth'
 import { canRecord, startRecording, toWavBase64 } from '../lib/recorder'
 import { canListen, listen } from '../lib/speech'
 
-interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string }
+interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; auto?: boolean; onAuto?: (text: string) => void }
 
 /** Record your own voice, hear it back, and get an editable transcript for the protocol checklist. */
-export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN' }: Props) {
+export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', auto = false, onAuto }: Props) {
   const [recording, setRecording] = useState(false)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -14,8 +14,12 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const [showExample, setShowExample] = useState(false)
   const stop = useRef<() => void>(() => {})
   const urlRef = useRef('')
+  const startedRef = useRef(false)
+  const silenceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const autoRef = useRef(auto); autoRef.current = auto
+  const onAutoRef = useRef(onAuto); onAutoRef.current = onAuto
 
-  useEffect(() => () => { stop.current(); if (urlRef.current) URL.revokeObjectURL(urlRef.current) }, [])
+  useEffect(() => () => { stop.current(); clearTimeout(silenceRef.current); if (urlRef.current) URL.revokeObjectURL(urlRef.current) }, [])
 
   const transcribe = async (blob: Blob) => {
     setBusy(true); setMsg('')
@@ -27,7 +31,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
       else if (!res.ok) setMsg('Could not transcribe this time. Type what you said below.')
       else {
         const { text } = (await res.json()) as { text?: string }
-        if (text) { onChange(text); setMsg('Check the transcript and correct it if needed.') } else setMsg('No speech detected. Record again, or type your script.')
+        if (text) { onChange(text); setMsg('Check the transcript and correct it if needed.'); if (autoRef.current) onAutoRef.current?.(text) } else setMsg('No speech detected. Record again, or type your script.')
       }
     } catch { setMsg('Could not transcribe this time. Type what you said below.') } finally { setBusy(false) }
   }
@@ -41,7 +45,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
         if (urlRef.current) URL.revokeObjectURL(urlRef.current)
         urlRef.current = rec.url; setUrl(rec.url)
         void transcribe(rec.blob)
-      })
+      }, 40000, auto ? 2200 : 0)
       setRecording(true)
     } catch { setMsg('Microphone not available. Allow microphone access in your browser, or type your script.') }
   }
@@ -50,14 +54,26 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const dictate = () => {
     if (recording) { stop.current(); setRecording(false); return }
     setRecording(true)
-    stop.current = listen('en-US', onChange, () => setRecording(false))
+    stop.current = listen('en-US', (t) => {
+      onChange(t)
+      clearTimeout(silenceRef.current)
+      if (autoRef.current) silenceRef.current = setTimeout(() => { stop.current(); setRecording(false); if (t.trim()) onAutoRef.current?.(t.trim()) }, 2200)
+    }, () => setRecording(false))
   }
+
+  // Hands-free: the mic opens by itself when the script screen appears.
+  useEffect(() => {
+    if (!auto || disabled || startedRef.current || !(canRecord || canListen)) return
+    const t = setTimeout(() => { if (startedRef.current) return; startedRef.current = true; void (canRecord ? toggle() : dictate()) }, 700)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, disabled])
 
   return (
     <>
       {(() => {
         const can = canRecord || canListen
-        const status = busy ? 'Transcribing…' : recording ? 'Speaking… tap when you are done' : !can ? 'Type your script below' : url ? 'Tap to record again' : 'Your turn: tap to speak'
+        const status = busy ? 'Transcribing…' : recording ? (auto ? 'Listening… just stop speaking when you are done' : 'Speaking… tap when you are done') : !can ? 'Type your script below' : url ? 'Tap to record again' : 'Your turn: tap to speak'
         const inner = <><div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div><div><strong>Interpreter · {lang}</strong><small>{status}</small></div></>
         return can
           ? <button type="button" className="speaker speaker-btn" onClick={canRecord ? toggle : dictate} disabled={disabled || busy} aria-pressed={recording}>{inner}</button>
