@@ -4,7 +4,7 @@ import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
 import { canListen, canSpeak, lacksVoice, listen, speakNice, warmVoice } from '../lib/speech'
 import { checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
-import { getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
+import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
 import { getSync, syncNow } from '../lib/sync'
 import type { ProtocolResult, SegmentAttempt, Session } from '../types'
@@ -36,8 +36,14 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const answerRef = useRef('')
   const autoRef = useRef(false)
   const playRef = useRef<() => void>(() => {})
+  const silenceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const advancing = useRef(false)
+  const micOn = useRef(false)
+  const [handsFree, setHandsFreeState] = useState(getHandsFree)
+  const handsFreeRef = useRef(handsFree)
+  handsFreeRef.current = handsFree
 
-  useEffect(() => () => { stopSpeak.current(); stopListen.current() }, [])
+  useEffect(() => () => { stopSpeak.current(); stopListen.current(); clearTimeout(silenceTimer.current) }, [])
   useEffect(() => {
     const nx = scenario?.segments[index + 1]
     if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang)
@@ -66,28 +72,42 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     stopListen.current(); setRecording(false)
     if (lacksVoice(speakLang)) setShowText(true)
     setPhase('playing'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false
-    stopSpeak.current = speakNice(seg.text, speakLang, () => { endedAt.current = Date.now(); setPhase('answering') })
+    advancing.current = false; clearTimeout(silenceTimer.current)
+    stopSpeak.current = speakNice(seg.text, speakLang, () => { endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) })
   }
 
   playRef.current = play
 
-  const toggleMic = () => {
-    if (recording) {
-      // Second tap: stop, let the last words arrive, then hand over to the next speaker.
-      stopListen.current(); setRecording(false)
-      setTimeout(() => { const t = answerRef.current.trim(); if (t) void next(t) }, 600)
-      return
-    }
-    setRecording(true)
-    stopListen.current = listen(answerLang, (t) => { markFirstInput(); answerRef.current = t; setAnswer(t) }, () => setRecording(false))
+  // The interpreter's turn: the mic opens by itself, and when you stop speaking the call moves on.
+  const SILENCE_MS = 2200
+  const finishSpeech = () => {
+    clearTimeout(silenceTimer.current)
+    if (advancing.current) return
+    stopListen.current(); micOn.current = false; setRecording(false)
+    if (!answerRef.current.trim()) return
+    advancing.current = true
+    setTimeout(() => { const t = answerRef.current.trim(); if (t) void next(t) }, 500)
   }
+  function startMic() {
+    if (!canListen || micOn.current || advancing.current) return
+    micOn.current = true; setRecording(true)
+    stopListen.current = listen(answerLang, (t) => {
+      markFirstInput(); answerRef.current = t; setAnswer(t)
+      clearTimeout(silenceTimer.current)
+      if (handsFreeRef.current) silenceTimer.current = setTimeout(finishSpeech, SILENCE_MS)
+    }, () => {
+      micOn.current = false; setRecording(false)
+      if (handsFreeRef.current && answerRef.current.trim()) finishSpeech()
+    })
+  }
+  const toggleMic = () => { if (micOn.current) finishSpeech(); else startMic() }
 
   const next = async (said?: string) => {
-    stopListen.current(); setRecording(false)
+    stopListen.current(); micOn.current = false; setRecording(false); clearTimeout(silenceTimer.current)
     const given = typeof said === 'string' ? said : answer
     const all = [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer: given, typed: typed.current, delaySec: delay.current ?? Math.round((Date.now() - endedAt.current) / 100) / 10 }]
     setAttempts(all)
-    if (!last) { autoRef.current = true; setIndex(index + 1); setPhase('idle'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false; return }
+    if (!last) { autoRef.current = true; setIndex(index + 1); setPhase('idle'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false; advancing.current = false; return }
     if (protocolOn) { setStage('closing'); return }
     await finish(all)
   }
@@ -190,10 +210,11 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
           <button className="primary-button" onClick={play} disabled={phase === 'playing' || busy}>{phase === 'idle' ? '▶ Play speaker' : '↻ Replay'}</button>
           {canSpeak && <label className="check"><input type="checkbox" checked={showText} onChange={(e) => setShowText(e.target.checked)} /> Show transcript</label>}
         </div>
+        {canListen && <label className="check"><input type="checkbox" checked={handsFree} onChange={(e) => { setHandsFreeState(e.target.checked); setHandsFree(e.target.checked) }} /> Hands-free: the mic opens by itself and the call moves on when you stop speaking</label>}
         {!canSpeak && <small className="warn">Your browser has no speech synthesis, so the transcript is shown instead.</small>}
 
         {(() => {
-          const status = recording ? 'Speaking… tap again when you are done and the call moves on' : phase === 'answering' ? (canListen ? `Your turn: interpret into ${code(answerLang)}, tap to speak or type` : `Your turn: interpret into ${code(answerLang)}, type below`) : 'Waiting for the speaker'
+          const status = recording ? handsFree ? 'Listening… just stop speaking and the call moves on' : 'Speaking… tap again when you are done' : phase === 'answering' ? (canListen ? `Your turn: interpret into ${code(answerLang)}, tap to speak or type` : `Your turn: interpret into ${code(answerLang)}, type below`) : 'Waiting for the speaker'
           const dot = <div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div>
           const text = <div><strong>Interpreter · EN ↔ {scenario.targetLang.slice(0, 2).toUpperCase()}</strong><small>{status}</small></div>
           return canListen

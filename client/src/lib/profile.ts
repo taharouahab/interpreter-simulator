@@ -15,3 +15,11 @@ export function getProtocolOn(): boolean {
 export function setProtocolOn(on: boolean) {
   try { localStorage.setItem(PKEY, on ? 'on' : 'off') } catch { /* ignore */ }
 }
+
+/** Hands-free: the mic opens after each line and the call moves on when you stop speaking. On by default. */
+export function getHandsFree(): boolean {
+  try { return localStorage.getItem('interpreter-sim-handsfree') !== 'off' } catch { return true }
+}
+export function setHandsFree(on: boolean) {
+  try { localStorage.setItem('interpreter-sim-handsfree', on ? 'on' : 'off') } catch { /* ignore */ }
+}
