@@ -16,13 +16,35 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const stop = useRef<() => void>(() => {})
   const urlRef = useRef('')
   const startedRef = useRef(false)
-  // How long you must be quiet before the call moves on: 3 s after the opening, 1.8 s after the closing.
-  const quietMs = kind === 'opening' ? 3000 : 1800
+  const quietMs = 1800 // how long you must be quiet before your script counts as finished
+  const audioEl = useRef<HTMLAudioElement>(null)
+  const listening = useRef(false)
+  const heldRef = useRef({ cancelled: false })
+  const [holding, setHolding] = useState(false)
   const silenceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const autoRef = useRef(auto); autoRef.current = auto
   const onAutoRef = useRef(onAuto); onAutoRef.current = onAuto
 
-  useEffect(() => () => { stop.current(); clearTimeout(silenceRef.current) }, [])
+  useEffect(() => () => { stop.current(); clearTimeout(silenceRef.current); heldRef.current.cancelled = true }, [])
+
+  // After the opening script the screen stays for at least 3 s, showing the transcript and your recording,
+  // so you can play yourself back. If you start playing it, the call waits until it ends.
+  const go = (pending: Promise<string>) => {
+    if (kind !== 'opening') { onAutoRef.current?.(pending); return }
+    const held = { cancelled: false }
+    heldRef.current = held
+    setHolding(true)
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    void Promise.all([pending, sleep(3000)]).then(async ([text]) => {
+      let played = false
+      while (!held.cancelled && listening.current) { played = true; await sleep(300) }
+      if (played) await sleep(1200)
+      if (held.cancelled) return
+      setHolding(false)
+      onAutoRef.current?.(Promise.resolve(text))
+    })
+  }
+  const stayHere = () => { heldRef.current.cancelled = true; setHolding(false) }
 
   const transcribe = async (blob: Blob): Promise<string> => {
     setBusy(true); setMsg('')
@@ -50,7 +72,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
         urlRef.current = rec.url; setUrl(rec.url); setTake(kind, rec.url)
         // Hands-free: the call moves on the moment your voice ends; the transcript finishes in the background.
         const pending = transcribe(rec.blob)
-        if (autoRef.current) onAutoRef.current?.(pending)
+        if (autoRef.current) go(pending)
       }, 40000, auto ? quietMs : 0)
       setRecording(true)
     } catch { setMsg('Microphone not available. Allow microphone access in your browser, or type your script.') }
@@ -63,7 +85,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
     stop.current = listen('en-US', (t) => {
       onChange(t)
       clearTimeout(silenceRef.current)
-      if (autoRef.current) silenceRef.current = setTimeout(() => { stop.current(); setRecording(false); if (t.trim()) onAutoRef.current?.(Promise.resolve(t.trim())) }, quietMs)
+      if (autoRef.current) silenceRef.current = setTimeout(() => { stop.current(); setRecording(false); if (t.trim()) go(Promise.resolve(t.trim())) }, quietMs)
     }, () => setRecording(false))
   }
 
@@ -89,8 +111,9 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
         <button className="ghost-button" onClick={() => setShowExample(!showExample)}>{showExample ? 'Hide example' : 'Show example'}</button>
       </div>
       {showExample && <blockquote>{example}</blockquote>}
-      {url && <div className="hear"><small className="muted">Hear yourself</small><audio controls src={url} /></div>}
+      {url && <div className="hear"><small className="muted">Hear yourself</small><audio controls src={url} ref={audioEl} onPlay={() => { listening.current = true }} onPause={() => { listening.current = false }} onEnded={() => { listening.current = false }} /></div>}
       {busy && <small className="muted" role="status">Transcribing…</small>}
+      {holding && <div className="row"><small className="muted" role="status">Connecting you to the call in a moment. Play your recording and read the transcript if you like.</small><button className="ghost-button" onClick={stayHere}>Stay here</button></div>}
       {msg && <small className="muted" role="status">{msg}</small>}
       <label className="field-label" htmlFor={id}>Transcript (you can edit it)</label>
       <textarea id={id} rows={3} lang="en" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} disabled={disabled} />
