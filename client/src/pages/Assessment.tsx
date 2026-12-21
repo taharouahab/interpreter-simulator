@@ -1,5 +1,6 @@
 import { getScenario, isRtl } from '../data/scenarios'
 import { loadSessions } from '../lib/storage'
+import { getTake } from '../lib/takes'
 import type { Route } from '../App'
 
 const Meter = ({ label, value }: { label: string; value: number }) => (
@@ -35,6 +36,7 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
             <div className="protocol-block" key={title}>
               <strong>{title} · {r.checks.filter((c) => c.ok).length}/{r.checks.length}</strong>
               {r.text && <blockquote>{r.text}</blockquote>}
+              {(() => { const u = getTake(title === 'Opening script' ? 'opening' : 'closing'); return u ? <div className="hear"><small className="muted">Hear yourself</small><audio controls src={u} /></div> : null })()}
               <ul>{r.checks.map((c) => <li key={c.id} className={c.ok ? 'ok' : 'miss'}><span aria-hidden>{c.ok ? '✓' : '✗'}</span> {c.label}</li>)}</ul>
             </div>
           ))}

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { authHeaders } from '../lib/auth'
 import { canRecord, startRecording, toWavBase64 } from '../lib/recorder'
 import { canListen, listen } from '../lib/speech'
+import { setTake, type TakeKind } from '../lib/takes'
 
-interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; auto?: boolean; onAuto?: (text: string) => void }
+interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: string) => void }
 
 /** Record your own voice, hear it back, and get an editable transcript for the protocol checklist. */
-export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', auto = false, onAuto }: Props) {
+export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', kind, auto = false, onAuto }: Props) {
   const [recording, setRecording] = useState(false)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -19,7 +20,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const autoRef = useRef(auto); autoRef.current = auto
   const onAutoRef = useRef(onAuto); onAutoRef.current = onAuto
 
-  useEffect(() => () => { stop.current(); clearTimeout(silenceRef.current); if (urlRef.current) URL.revokeObjectURL(urlRef.current) }, [])
+  useEffect(() => () => { stop.current(); clearTimeout(silenceRef.current) }, [])
 
   const transcribe = async (blob: Blob) => {
     setBusy(true); setMsg('')
@@ -42,8 +43,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
     try {
       stop.current = await startRecording((rec) => {
         setRecording(false)
-        if (urlRef.current) URL.revokeObjectURL(urlRef.current)
-        urlRef.current = rec.url; setUrl(rec.url)
+        urlRef.current = rec.url; setUrl(rec.url); setTake(kind, rec.url)
         void transcribe(rec.blob)
       }, 40000, auto ? 2200 : 0)
       setRecording(true)

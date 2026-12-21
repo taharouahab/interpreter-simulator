@@ -3,6 +3,7 @@ import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
 import { canRecord } from '../lib/recorder'
+import { clearTakes } from '../lib/takes'
 import { canListen, canSpeak, lacksVoice, listen, speakNice, warmVoice } from '../lib/speech'
 import { checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
@@ -124,6 +125,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   }
 
   const answerCall = () => {
+    clearTakes()
     setProtocolOn(protocolOn)
     if (protocolOn) { setProfile(profile); setStage('opening') } else { autoRef.current = true; setStage('segments') }
   }
@@ -168,7 +170,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <article className="panel stage">
           <p>You have answered the call. Greet the caller and introduce yourself the way you do at the start of a call, in English.</p>
           <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-          <ScriptRecorder id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
+          <ScriptRecorder kind="opening" id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => startCall()} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>
@@ -184,7 +186,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <article className="panel stage">
           <p>The parties are done. Close the call the way you do in real life, in English, before you hang up.</p>
           <p className="muted">Say it out loud: record your voice, then listen back.</p>
-          <ScriptRecorder id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for…" example={closingExample} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => { stopListen.current(); setRecording(false); void finish(attempts, t) }} />
+          <ScriptRecorder kind="closing" id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for…" example={closingExample} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => { stopListen.current(); setRecording(false); void finish(attempts, t) }} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => { stopListen.current(); setRecording(false); void finish(attempts) }} disabled={busy || closeText.trim().length < 3}>{busy ? 'Assessing…' : 'End the call & assess'} <span>→</span></button></div>
         </article>
