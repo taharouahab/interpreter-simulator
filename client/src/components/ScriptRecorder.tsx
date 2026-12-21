@@ -16,6 +16,8 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const stop = useRef<() => void>(() => {})
   const urlRef = useRef('')
   const startedRef = useRef(false)
+  // How long you must be quiet before the call moves on: 3 s after the opening, 1.8 s after the closing.
+  const quietMs = kind === 'opening' ? 3000 : 1800
   const silenceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const autoRef = useRef(auto); autoRef.current = auto
   const onAutoRef = useRef(onAuto); onAutoRef.current = onAuto
@@ -49,7 +51,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
         // Hands-free: the call moves on the moment your voice ends; the transcript finishes in the background.
         const pending = transcribe(rec.blob)
         if (autoRef.current) onAutoRef.current?.(pending)
-      }, 40000, auto ? 1800 : 0)
+      }, 40000, auto ? quietMs : 0)
       setRecording(true)
     } catch { setMsg('Microphone not available. Allow microphone access in your browser, or type your script.') }
   }
@@ -61,7 +63,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
     stop.current = listen('en-US', (t) => {
       onChange(t)
       clearTimeout(silenceRef.current)
-      if (autoRef.current) silenceRef.current = setTimeout(() => { stop.current(); setRecording(false); if (t.trim()) onAutoRef.current?.(Promise.resolve(t.trim())) }, 2200)
+      if (autoRef.current) silenceRef.current = setTimeout(() => { stop.current(); setRecording(false); if (t.trim()) onAutoRef.current?.(Promise.resolve(t.trim())) }, quietMs)
     }, () => setRecording(false))
   }
 
