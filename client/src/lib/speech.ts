@@ -1,3 +1,5 @@
+import { authHeaders } from './auth'
+
 export const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
 
 export function speak(text: string, lang: string, onEnd: () => void): () => void {
@@ -46,4 +48,52 @@ export function lacksVoice(lang: string): boolean {
   if (!canSpeak) return true
   const v = window.speechSynthesis.getVoices()
   return v.length > 0 && !v.some((x) => x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()))
+}
+
+// ---- Natural voice from the server (Arabic lines). Falls back to the device voice on any problem. ----
+const clips = new Map<string, Promise<string | null>>()
+let betterOff = false
+
+function fetchClip(text: string, lang: string): Promise<string | null> {
+  const key = lang.slice(0, 2) + '|' + text
+  const hit = clips.get(key)
+  if (hit) return hit
+  const p = (async () => {
+    try {
+      const res = await fetch('/api/speak', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ text, lang }), signal: AbortSignal.timeout(20000),
+      })
+      if (res.status === 401 || res.status === 503 || res.status === 404) betterOff = true
+      if (!res.ok) return null
+      const j = (await res.json()) as { audio?: string }
+      return j.audio ? 'data:audio/wav;base64,' + j.audio : null
+    } catch { return null }
+  })()
+  clips.set(key, p)
+  void p.then((v) => { if (!v) clips.delete(key) })
+  return p
+}
+
+const wantsBetter = (lang: string) => lang.toLowerCase().startsWith('ar') && !betterOff
+
+/** Start fetching the next line's audio while the trainee is still interpreting. */
+export function warmVoice(text: string, lang: string) { if (wantsBetter(lang)) void fetchClip(text, lang) }
+
+/** Speak with the natural voice when available (Arabic), otherwise with the device voice. */
+export function speakNice(text: string, lang: string, onEnd: () => void): () => void {
+  if (!wantsBetter(lang)) return speak(text, lang, onEnd)
+  let stopped = false
+  let audio: HTMLAudioElement | null = null
+  let fallback: (() => void) | null = null
+  const finish = () => { if (!stopped) { stopped = true; onEnd() } }
+  void fetchClip(text, lang).then((src) => {
+    if (stopped) return
+    if (!src) { fallback = speak(text, lang, finish); return }
+    audio = new Audio(src)
+    audio.onended = finish
+    audio.onerror = () => { audio = null; if (!stopped) fallback = speak(text, lang, finish) }
+    audio.play().catch(() => { audio = null; if (!stopped) fallback = speak(text, lang, finish) })
+  })
+  return () => { stopped = true; audio?.pause(); fallback?.() }
 }

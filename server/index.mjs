@@ -161,6 +161,55 @@ async function transcribe(body) {
   return { code: 200, body: { text } }
 }
 
+// ---- Natural voice for the lines the other party speaks (Gemini TTS; falls back to the phone's own voice) ----
+const TTS_MODEL = process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts'
+const TTS_VOICE = process.env.TTS_VOICE || 'Kore'
+const TTS_LIMIT = Number(process.env.DAILY_TTS_LIMIT || 300)
+const ttsUsage = new Map()
+const ttsCache = new Map() // identical lines (the built-in scenarios) are generated once for everyone
+function overTtsLimit(req) {
+  const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim()
+  const day = new Date().toISOString().slice(0, 10)
+  for (const key of ttsUsage.keys()) if (!key.endsWith(day)) ttsUsage.delete(key)
+  const n = (ttsUsage.get(ip + '|' + day) ?? 0) + 1
+  ttsUsage.set(ip + '|' + day, n)
+  return n > TTS_LIMIT
+}
+function pcmToWav(pcm, rate) {
+  const h = Buffer.alloc(44)
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8)
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22)
+  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34)
+  h.write('data', 36); h.writeUInt32LE(pcm.length, 40)
+  return Buffer.concat([h, pcm])
+}
+async function speakText(body) {
+  const text = clean(body.text).slice(0, 700)
+  if (text.length < 2) return { code: 400, body: { error: 'no text' } }
+  const lang = /^ar/i.test(String(body.lang ?? '')) ? 'ar' : /^fr/i.test(String(body.lang ?? '')) ? 'fr' : 'en'
+  const key = lang + '|' + text
+  if (ttsCache.has(key)) return { code: 200, body: { audio: ttsCache.get(key) } }
+  const style = lang === 'ar' ? 'Say this in clear, natural Modern Standard Arabic, at a calm, professional pace, like a native speaker' : lang === 'fr' ? 'Say this in natural French, at a calm, professional pace' : 'Say this in natural English, at a calm, professional pace'
+  const r = await fetch(`${GEMINI_API}/v1beta/models/${TTS_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: `${style}: ${text}` }] }],
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } } } },
+    }),
+  })
+  if (!r.ok) throw new Error(`Gemini TTS ${r.status}`)
+  const out = await r.json()
+  const part = out.candidates?.[0]?.content?.parts?.find((x) => x.inlineData?.data || x.inline_data?.data)
+  const inl = part?.inlineData ?? part?.inline_data
+  if (!inl?.data) throw new Error('Gemini TTS returned no audio')
+  const rate = Number(/rate=(\d+)/.exec(inl.mimeType ?? inl.mime_type ?? '')?.[1]) || 24000
+  const audio = pcmToWav(Buffer.from(inl.data, 'base64'), rate).toString('base64')
+  if (ttsCache.size >= 300) ttsCache.delete(ttsCache.keys().next().value)
+  ttsCache.set(key, audio)
+  return { code: 200, body: { audio } }
+}
+
 const PASSWORD = process.env.APP_PASSWORD || ''
 const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 60) // AI requests per visitor (IP) per day
 const DIST = path.join(here, '..', 'client', 'dist')
@@ -244,6 +293,14 @@ http.createServer(async (req, res) => {
     let raw = ''
     for await (const chunk of req) { raw += chunk; if (raw.length > 2_500_000) return send(413, { error: 'too large' }) }
     try { const out = await transcribe(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('transcribe failed:', String(e.message ?? e)); return send(500, { error: 'transcription failed' }) }
+  }
+  if (req.method === 'POST' && req.url === '/api/speak') {
+    if (!passwordOk(req)) return send(401, { error: 'password required' })
+    if (PROVIDER !== 'gemini') return send(503, { error: 'voice needs Gemini' })
+    if (overTtsLimit(req)) return send(429, { error: 'daily voice limit reached' })
+    let raw = ''
+    for await (const chunk of req) { raw += chunk; if (raw.length > 5000) return send(413, { error: 'too large' }) }
+    try { const out = await speakText(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('speak failed:', String(e.message ?? e)); return send(500, { error: 'voice failed' }) }
   }
   if (req.method === 'POST' && req.url === '/api/history/sync') {
     if (!passwordOk(req)) return send(401, { error: 'password required' })
