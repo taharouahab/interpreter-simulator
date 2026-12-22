@@ -4,7 +4,7 @@ import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
 import { clearTakes } from '../lib/takes'
 import { canListen, canSpeak, lacksVoice, listen, speakNice, warmVoice } from '../lib/speech'
-import { checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
+import { askExample, checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
 import { getSync, syncNow } from '../lib/sync'
@@ -43,6 +43,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [profile, setProfileState] = useState(getProfile)
   const [openText, setOpenText] = useState('')
   const [closeText, setCloseText] = useState('')
+  const [askText, setAskText] = useState('')
+  const [closeStep, setCloseStep] = useState<'ask' | 'reply' | 'end'>('ask')
+  const askP = useRef<Promise<string>>(Promise.resolve(''))
   const [conditions, setConditions] = useState<Conditions>('clear')
   const [elapsed, setElapsed] = useState(0)
   const callStart = useRef(0)
@@ -152,8 +155,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const finish = async (all: SegmentAttempt[], closing?: Promise<string>) => {
     setBusy(true)
     // The assessment and the closing transcript are produced in parallel.
-    const [assessment, closeTxt, opening] = await Promise.all([assess(scenario, all), closing ?? Promise.resolve(closeText), openingP.current])
-    const protocol = protocolOn ? { opening, closing: checkClosing(closeTxt) } : undefined
+    const [assessment, closeTxt, askTxt, opening] = await Promise.all([assess(scenario, all), closing ?? Promise.resolve(closeText), askP.current, openingP.current])
+    const protocol = protocolOn ? { opening, closing: checkClosing(`${askTxt} ${closeTxt}`) } : undefined
     const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment, conditions, durationSec: callStart.current ? Math.round((Date.now() - callStart.current) / 1000) : undefined, ...(protocol ? { protocol } : {}) }
     saveSession(session)
     const sync = getSync(); if (sync) void syncNow(sync)
@@ -168,6 +171,23 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     setAttempts(all)
     if (protocolOn) setStage('closing'); else void finish(all)
   }
+
+  const goReply = (said?: Promise<string>) => {
+    stopListen.current(); setRecording(false)
+    askP.current = said ?? Promise.resolve(askText)
+    setCloseStep('reply')
+  }
+  const requesterName = scenario.segments.find((g) => !g.back)?.speaker ?? 'Requester'
+  const REQUESTER_REPLY = "There's nothing else. Thank you, interpreter."
+  // The requester answers the interpreter's question, then the interpreter closes the call.
+  useEffect(() => {
+    if (stage !== 'closing' || closeStep !== 'reply') return
+    let done = false
+    const next = () => { if (!done) { done = true; setTimeout(() => setCloseStep('end'), 500) } }
+    const stop = speakNice(REQUESTER_REPLY, 'en-GB', next)
+    const t = setTimeout(next, canSpeak ? 12000 : 3000)
+    return () => { done = true; clearTimeout(t); stop() }
+  }, [stage, closeStep])
 
   const answerCall = () => {
     clearTakes()
@@ -233,14 +253,38 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   }
 
   if (stage === 'closing') {
+    const lang = `EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`
+    const head = (label: string) => <><div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">{label}</span></div><div className="progress-bar"><div style={{ width: '100%' }} /></div></>
+    if (closeStep === 'ask') {
+      return (
+        <section className="section">
+          {head('Closing · 1 of 2')}
+          <article className="panel stage">
+            <p>The conversation is over. Before you hang up, ask the {requesterName.toLowerCase()} whether there is anything else, in English.</p>
+            <ScriptRecorder kind="ask" id="ask-script" value={askText} onChange={setAskText} placeholder="Is there anything else…" example={askExample} disabled={busy} lang={lang} auto={handsFree} onAuto={(t) => goReply(t)} />
+            {handsFreeToggle}
+            <div className="row"><button className="primary-button" onClick={() => goReply()} disabled={askText.trim().length < 3}>Ask the {requesterName.toLowerCase()} <span>→</span></button></div>
+          </article>
+        </section>
+      )
+    }
+    if (closeStep === 'reply') {
+      return (
+        <section className="section">
+          {head('Closing · 1 of 2')}
+          <article className="panel stage">
+            <div className="speaker"><div className="speaker-dot live">🔊</div><div><strong>{requesterName} · EN</strong><small>Speaking…</small></div></div>
+            <blockquote>{REQUESTER_REPLY}</blockquote>
+          </article>
+        </section>
+      )
+    }
     return (
       <section className="section">
-        <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Closing script</span></div>
-        <div className="progress-bar"><div style={{ width: '100%' }} /></div>
+        {head('Closing · 2 of 2')}
         <article className="panel stage">
-          <p>The parties are done. Close the call the way you do in real life, in English, before you hang up.</p>
-          <p className="muted">Say it out loud: record your voice, then listen back.</p>
-          <ScriptRecorder kind="closing" id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for…" example={closingExample} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => { stopListen.current(); setRecording(false); void finish(attempts, t) }} />
+          <p>The {requesterName.toLowerCase()} has nothing else. End the call the way you do in real life, in English.</p>
+          <ScriptRecorder kind="closing" id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for choosing our services…" example={closingExample} disabled={busy} lang={lang} auto={handsFree} onAuto={(t) => { stopListen.current(); setRecording(false); void finish(attempts, t) }} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => { stopListen.current(); setRecording(false); void finish(attempts) }} disabled={busy || closeText.trim().length < 3}>{busy ? 'Assessing…' : 'End the call & assess'} <span>→</span></button></div>
         </article>

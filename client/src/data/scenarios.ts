@@ -4,6 +4,7 @@ import { extraAr, extraEnFr } from './extraScenarios'
 import { replies, withReplies } from './replies'
 import { arReplies } from './arReplies'
 import { closers } from './closers'
+import { thanks } from './thanks'
 
 export const domains: { id: DomainId; icon: string; name: string; detail: string }[] = [
   { id: 'medical', icon: '✚', name: 'Medical', detail: 'Consultations, emergencies and patient care' },
@@ -145,6 +146,8 @@ function derive(pair: PairId, suffix: string, sourceLang: string, label: string)
     })
     const c = closers[sc.id]
     if (c) out.push({ speaker: sc.segments[0].speaker, text: fr ? c.fr : c.en, reference: c.ar, terms: c.terms.map(([en, f, a]) => ({ source: fr ? f : en, target: a })) })
+    const th = thanks[sc.id]
+    if (c && th) out.push({ speaker: (replies[sc.id] ?? [])[0]?.seg.speaker ?? 'Other party', back: true, text: th.ar, reference: fr ? th.fr : th.en, terms: [] })
     return {
       ...sc, id: sc.id + suffix, pair, sourceLang, targetLang: 'ar-SA',
       context: sc.context.replace(/Interpret consecutively for the French-speaking patient and the doctor\./, 'Interpret consecutively between doctor and patient.').replace(/French/g, 'Arabic') + ' ' + label + ` The other party also speaks, in Arabic: interpret into ${fr ? 'French' : 'English'} for them.`,

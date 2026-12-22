@@ -10,9 +10,10 @@ const LANGS: Record<PairId, { names: string[]; label: string }> = {
 }
 
 export function openingExample(pair: PairId, p: Profile): string {
-  return `Thank you for calling, this is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter, ID ${p.id || '[your ID]'}. I'm ready to assist you.`
+  return `Thank you for calling. This is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter, ID ${p.id || '[your ID]'}. Everything said will be interpreted and kept confidential.`
 }
-export const closingExample = 'Thank you for choosing our services. Have a nice day.'
+export const askExample = 'Is there anything else the interpreter can assist you with?'
+export const closingExample = 'Thank you for choosing our services. I have been glad to assist you. Have a nice day.'
 
 export function checkOpening(text: string, pair: PairId, p: Profile): ProtocolResult {
   const t = clean(text)
@@ -23,7 +24,7 @@ export function checkOpening(text: string, pair: PairId, p: Profile): ProtocolRe
     { id: 'name', label: 'States your name', ok: name ? t.includes(name) : /\b(this is|my name is|i am|im)\s+[a-z]{2,}/.test(t) },
     { id: 'language', label: `Says your language (${LANGS[pair].label}) and that you are the interpreter`, ok: LANGS[pair].names.some((n) => t.includes(n)) && /interpret/.test(t) },
     { id: 'id', label: 'Gives your interpreter ID', ok: id ? noSpaces.includes(id) : /\b(id|identification|badge)\b|\b\d{3,}\b/.test(t) },
-    { id: 'ready', label: 'Offers to assist', ok: /(ready|here|happy|glad) to (assist|help)|how (can|may) i (assist|help)|(assist|help) you/.test(t) },
+    { id: 'confidential', label: 'Says everything is interpreted and kept confidential', ok: /confidential/.test(t) },
   ]
   return { text: text.trim(), checks }
 }
@@ -31,6 +32,7 @@ export function checkOpening(text: string, pair: PairId, p: Profile): ProtocolRe
 export function checkClosing(text: string): ProtocolResult {
   const t = clean(text)
   const checks = [
+    { id: 'ask', label: 'Asks if there is anything else you can assist with', ok: /(anything|something) (else|further|more)|anything more|else (can|may) i|else .*(assist|help)/.test(t) },
     { id: 'thanks', label: 'Thanks the parties', ok: /\b(thank|thanks|appreciate)\b/.test(t) },
     { id: 'goodbye', label: 'Says goodbye or wishes a good day', ok: /have a (nice|good|great|wonderful)|\b(goodbye|good bye|bye|take care|good day|farewell)\b/.test(t) },
   ]
