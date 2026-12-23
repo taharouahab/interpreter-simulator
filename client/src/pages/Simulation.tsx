@@ -3,7 +3,7 @@ import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
 import { clearTakes } from '../lib/takes'
-import { canListen, canSpeak, lacksVoice, listen, speakNice, warmVoice } from '../lib/speech'
+import { canListen, canSpeak, lacksVoice, listen, prepareVoices, speakNice, warmVoice } from '../lib/speech'
 import { askExample, checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
@@ -74,6 +74,10 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     const t = setInterval(() => setElapsed(Math.round((Date.now() - callStart.current) / 1000)), 1000)
     return () => clearInterval(t)
   }, [stage])
+  // Prepare every natural-voice line before the call starts, so each speaker keeps one voice throughout.
+  useEffect(() => {
+    if (scenario) void prepareVoices(scenario.segments.map((s) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : 'requester' as const })))
+  }, [scenario])
   useEffect(() => {
     const nx = scenario?.segments[index + 1]
     if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester')

@@ -7,35 +7,63 @@ export type Who = 'requester' | 'other' | 'otherF'
 
 const MALE = /\b(male|man|homme|masculin|thomas|daniel|james|george|henri|jean|paul|mathieu|david|maged|tarik|hamed|naayf|majed|ahmed|omar|mohamed|reed|rishi|fred|alex|google uk english male)\b/i
 const FEMALE = /\b(female|femme|woman|f[eé]minin|amelie|amélie|audrey|marie|julie|virginie|samantha|karen|moira|tessa|kate|serena|zoe|victoria|laila|salma|zira|hazel|susan|google uk english female)\b/i
-/** Best installed device voice for this speaker. Returns null when the device offers no way to tell the genders apart. */
-function pickVoice(lang: string, who: Who): SpeechSynthesisVoice | null {
-  const all = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2).toLowerCase()))
-  const male = all.filter((v) => MALE.test(v.name) && !FEMALE.test(v.name))
+/** Phones list their voices late. Wait (briefly) for the list so the first line does not use a different voice from the rest. */
+let waited = false // wait at most once: a device with no voices at all should not be slowed on every line
+function voicesReady(): Promise<void> {
+  if (!canSpeak || waited || window.speechSynthesis.getVoices().length > 0) return Promise.resolve()
+  waited = true
+  return new Promise((resolve) => {
+    const done = () => { window.speechSynthesis.removeEventListener('voiceschanged', done); clearTimeout(t); resolve() }
+    const t = setTimeout(done, 1500)
+    window.speechSynthesis.addEventListener('voiceschanged', done)
+  })
+}
+
+type Pick = { v: SpeechSynthesisVoice | null; pitch: number }
+const picks = new Map<string, Pick>()
+/** Best installed device voice for this speaker, chosen once and then kept for the whole session so a speaker never changes voice. */
+function pickVoice(lang: string, who: Who): Pick {
+  const l2 = lang.slice(0, 2).toLowerCase()
+  const key = l2 + '|' + who
+  const hit = picks.get(key)
+  if (hit) return hit
+  const all = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(l2))
+  if (all.length === 0) return { v: null, pitch: who === 'requester' ? 0.8 : who === 'otherF' ? 1.25 : 1.12 } // voice list not loaded yet: do not cache
+  const men = all.filter((v) => MALE.test(v.name) && !FEMALE.test(v.name))
   const female = all.filter((v) => FEMALE.test(v.name))
-  const men = male.length ? male : []
-  if (who === 'otherF') return female[0] ?? null
-  if (who === 'requester') return men[0] ?? null
-  return (men[1] ?? men[0]) ?? null
+  let v: SpeechSynthesisVoice | null
+  if (who === 'otherF') v = female[0] ?? null
+  else if (who === 'requester') v = men[0] ?? null
+  else v = men[1] ?? men[0] ?? null
+  // Same voice for two speakers, or no way to tell the genders apart: separate them by pitch.
+  const shared = who === 'other' && !!v && v === (men[0] ?? null)
+  const pitch = who === 'requester' ? (v ? 0.88 : 0.8) : who === 'otherF' ? (v ? 1.1 : 1.25) : (shared ? 1.15 : v ? 1 : 1.12)
+  const out = { v, pitch }
+  picks.set(key, out)
+  return out
 }
 
 export function speak(text: string, lang: string, onEnd: () => void, rate = 0.95, who: Who = 'other'): () => void {
   if (!canSpeak) { onEnd(); return () => {} }
-  window.speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = lang
-  u.rate = rate
-  const v = pickVoice(lang, who)
-  if (v) u.voice = v
-  // When no matching voice exists, pitch still separates the speakers: deeper for the requester, higher for the other party.
-  u.pitch = who === 'requester' ? (v ? 0.9 : 0.8) : who === 'otherF' ? (v ? 1.1 : 1.25) : (v ? 1 : 1.12)
-  let done = false
-  // Some browsers never fire onend; fall back to an estimated duration.
-  const timer = setTimeout(() => finish(), text.split(/\s+/).length * 600 + 4000)
+  let cancelled = false, done = false
+  let timer: ReturnType<typeof setTimeout> | undefined
   const finish = () => { if (!done) { done = true; clearTimeout(timer); onEnd() } }
-  u.onend = finish
-  u.onerror = finish
-  window.speechSynthesis.speak(u)
-  return () => { done = true; clearTimeout(timer); window.speechSynthesis.cancel() }
+  void voicesReady().then(() => {
+    if (cancelled) return
+    window.speechSynthesis.cancel()
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = lang
+    u.rate = rate
+    const { v, pitch } = pickVoice(lang, who)
+    if (v) u.voice = v
+    u.pitch = pitch
+    // Some browsers never fire onend; fall back to an estimated duration.
+    timer = setTimeout(finish, text.split(/\s+/).length * 600 + 4000)
+    u.onend = finish
+    u.onerror = finish
+    window.speechSynthesis.speak(u)
+  })
+  return () => { cancelled = true; done = true; clearTimeout(timer); window.speechSynthesis.cancel() }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -79,16 +107,23 @@ function fetchClip(text: string, lang: string, who: Who): Promise<string | null>
   const hit = clips.get(key)
   if (hit) return hit
   const p = (async () => {
-    try {
-      const res = await fetch('/api/speak', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ text, lang, who }), signal: AbortSignal.timeout(20000),
-      })
-      if (res.status === 401 || res.status === 503 || res.status === 404) betterOff = true
-      if (!res.ok) return null
-      const j = (await res.json()) as { audio?: string }
-      return j.audio ? 'data:audio/wav;base64,' + j.audio : null
-    } catch { return null }
+    // One retry for a passing problem, so a single failed line does not switch that speaker to a different (device) voice.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch('/api/speak', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify({ text, lang, who }), signal: AbortSignal.timeout(20000),
+        })
+        if (res.status === 401 || res.status === 503 || res.status === 404) { betterOff = true; return null }
+        if (res.status === 429 || res.status === 400) return null
+        if (res.ok) {
+          const j = (await res.json()) as { audio?: string }
+          if (j.audio) return 'data:audio/wav;base64,' + j.audio
+        }
+      } catch { /* try again */ }
+      await new Promise((r) => setTimeout(r, 700))
+    }
+    return null
   })()
   clips.set(key, p)
   void p.then((v) => { if (!v) clips.delete(key) })
@@ -96,6 +131,19 @@ function fetchClip(text: string, lang: string, who: Who): Promise<string | null>
 }
 
 const wantsBetter = (lang: string) => lang.toLowerCase().startsWith('ar') && !betterOff
+
+// A speaker must keep one voice for the whole call. All natural-voice lines are prepared before the call starts;
+// if any line of a speaker cannot be prepared, that speaker uses the device voice for the entire call (never a mix).
+const deviceOnly = new Set<Who>()
+let prep: Promise<void> | null = null
+export function prepareVoices(lines: { text: string; lang: string; who: Who }[]): Promise<void> {
+  deviceOnly.clear()
+  const arabic = wantsBetter('ar') ? lines.filter((l) => l.lang.toLowerCase().startsWith('ar')) : []
+  const queue = [...arabic]
+  const worker = async () => { for (;;) { const l = queue.shift(); if (!l) return; if (!(await fetchClip(l.text, l.lang, l.who))) deviceOnly.add(l.who) } }
+  prep = Promise.all([worker(), worker(), worker()]).then(() => undefined)
+  return prep
+}
 
 /** Start fetching the next line's audio while the trainee is still interpreting. */
 export function warmVoice(text: string, lang: string, who: Who = 'other') { if (wantsBetter(lang)) void fetchClip(text, lang, who) }
@@ -107,8 +155,13 @@ export function speakNice(text: string, lang: string, onEnd: () => void, rate = 
   let audio: HTMLAudioElement | null = null
   let fallback: (() => void) | null = null
   const finish = () => { if (!stopped) { stopped = true; onEnd() } }
-  void fetchClip(text, lang, who).then((src) => {
-    if (stopped) return
+  const ready: Promise<unknown> = prep ? Promise.race([prep, new Promise((r) => setTimeout(r, 15000))]) : Promise.resolve()
+  void ready.then(() => {
+    if (stopped) return null
+    if (deviceOnly.has(who) || !wantsBetter(lang)) { fallback = speak(text, lang, finish, rate, who); return null }
+    return fetchClip(text, lang, who)
+  }).then((src) => {
+    if (stopped || src === null) return
     if (!src) { fallback = speak(text, lang, finish, rate, who); return }
     audio = new Audio(src)
     audio.playbackRate = Math.min(2, Math.max(0.5, rate / 0.95))
