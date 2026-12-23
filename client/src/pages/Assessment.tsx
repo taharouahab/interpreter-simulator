@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { getScenario, isRtl } from '../data/scenarios'
 import { loadSessions } from '../lib/storage'
 import { getTake } from '../lib/takes'
@@ -7,14 +8,34 @@ const Meter = ({ label, value }: { label: string; value: number }) => (
   <div className="meter"><div className="meter-top"><span>{label}</span><strong>{value}</strong></div><div className="meter-bar"><div style={{ width: `${value}%` }} /></div></div>
 )
 
+const METRICS = [['accuracy', 'Accuracy'], ['terminology', 'Terminology'], ['completeness', 'Completeness'], ['register', 'Register'], ['delay', 'Delay / fluency']] as const
+const WEAK = 70
+
+const Delta = ({ now, before }: { now: number; before: number }) => {
+  const d = now - before
+  return <span className={`delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`}>{d > 0 ? '▲ +' : d < 0 ? '▼ ' : '= '}{d === 0 ? 'same' : d}</span>
+}
+
 export default function Assessment({ sessionId, go }: { sessionId?: string; go: (r: Route) => void }) {
   const sessions = loadSessions()
   const session = sessionId ? sessions.find((s) => s.id === sessionId) : sessions[0]
+  const [only, setOnly] = useState<'all' | 'weak'>('all')
   if (!session) {
     return <section className="section"><div className="panel"><h2>Performance assessment</h2><p>Complete a simulation to see your scores here.</p><button className="primary-button" onClick={() => go({ page: 'library' })}>Start a simulation <span>→</span></button></div></section>
   }
   const a = session.assessment
   const scenario = getScenario(session.scenarioId)
+  const previous = sessions.filter((x) => x.scenarioId === session.scenarioId && x.id !== session.id && x.date < session.date).sort((p, q) => q.date.localeCompare(p.date))[0]
+  const values: [string, number][] = []
+  for (const [k, label] of METRICS) { const v = a[k]; if (v !== null) values.push([label, v]) }
+  const best = values.reduce((p, c) => (c[1] > p[1] ? c : p), values[0] ?? ['', 0])
+  const worst = values.reduce((p, c) => (c[1] < p[1] ? c : p), values[0] ?? ['', 0])
+  const count = (f: (s: (typeof a.segments)[number]) => number) => a.segments.reduce((n, s) => n + f(s), 0)
+  const omitted = count((s) => s.omissions?.length ?? 0), added = count((s) => s.additions?.length ?? 0), distorted = count((s) => s.distortions?.length ?? 0), missing = count((s) => s.missingTerms.length)
+  const weakCount = a.segments.filter((s) => s.accuracy < WEAK || s.terminology < WEAK).length
+  const proto = [session.protocol?.opening, session.protocol?.closing].filter((r) => !!r)
+  const protoOk = proto.reduce((n, r) => n + (r?.checks.filter((c) => c.ok).length ?? 0), 0), protoAll = proto.reduce((n, r) => n + (r?.checks.length ?? 0), 0)
+  const shown = a.segments.filter((s) => only === 'all' || s.accuracy < WEAK || s.terminology < WEAK)
   return (
     <section className="section">
       <div className="section-heading"><div><div className="eyebrow">PERFORMANCE ASSESSMENT</div><h2>{session.scenarioTitle}</h2></div><span className="muted">{new Date(session.date).toLocaleString()}</span></div>
@@ -29,6 +50,28 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
           <Meter label="Completeness" value={a.completeness} /><Meter label="Register" value={a.register} />{a.delay !== null ? <Meter label="Delay / fluency" value={a.delay} /> : <p className="muted-note">Delay is not scored for typed answers. Tap Interpreter and speak to be scored on delay.</p>}
         </article>
       </div>
+      {values.length > 0 && (
+        <article className="panel glance">
+          <div className="eyebrow">THIS CALL AT A GLANCE</div>
+          <p><strong>Strongest:</strong> {best[0]} ({best[1]}) · <strong>Work on:</strong> {worst[0]} ({worst[1]})</p>
+          <div className="glance-row">
+            <span className="issue-tag omit">Omitted {omitted}</span>
+            <span className="issue-tag add">Added {added}</span>
+            <span className="issue-tag dist">Distorted {distorted}</span>
+            <span className="issue-tag dist">Missing terms {missing}</span>
+          </div>
+          <p className="muted-note">{weakCount === 0 ? 'Every segment scored 70 or more on accuracy and terminology.' : `${weakCount} of ${a.segments.length} segments scored under ${WEAK} on accuracy or terminology. Use "Needs work" below to review only those.`}{protoAll > 0 ? ` Call protocol: ${protoOk}/${protoAll} checks.` : ''}</p>
+        </article>
+      )}
+      {previous && (
+        <article className="panel compare">
+          <div className="eyebrow">VS YOUR PREVIOUS ATTEMPT · {new Date(previous.date).toLocaleDateString()}</div>
+          <p>Overall <strong>{previous.assessment.overall}</strong> → <strong>{a.overall}</strong> <Delta now={a.overall} before={previous.assessment.overall} /></p>
+          <div className="glance-row">
+            {METRICS.map(([k, label]) => { const n = a[k], b = previous.assessment[k]; return n !== null && b !== null ? <span className="cmp" key={k}>{label} {b} → {n} <Delta now={n} before={b} /></span> : null })}
+          </div>
+        </article>
+      )}
       {(session.durationSec !== undefined || session.conditions) && (() => {
         const helped = session.attempts.reduce((n, x) => n + (x.repeats ?? 0), 0)
         const slowed = session.attempts.reduce((n, x) => n + (x.slowed ?? 0), 0)
@@ -61,7 +104,12 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
         </article>
       )}
       <h2 className="sub">Segment by segment</h2>
-      {a.segments.map((s) => {
+      <div className="chips">
+        <button className={`chip ${only === 'all' ? 'on' : ''}`} onClick={() => setOnly('all')}>All segments ({a.segments.length})</button>
+        <button className={`chip ${only === 'weak' ? 'on' : ''}`} onClick={() => setOnly('weak')}>Needs work ({weakCount})</button>
+      </div>
+      {shown.length === 0 && <p className="muted-note">Nothing under {WEAK}. Well done.</p>}
+      {shown.map((s) => {
         const seg = scenario?.segments[s.segmentIndex]
         const att = session.attempts.find((x) => x.segmentIndex === s.segmentIndex)
         return (
@@ -74,7 +122,12 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
             {([['Omitted', s.omissions, 'omit'], ['Added', s.additions, 'add'], ['Distorted', s.distortions, 'dist']] as const).map(([label, items, cls]) =>
               items && items.length > 0 ? <div className="issue-row" key={label}><span className={`issue-tag ${cls}`}>{label}</span> <span dir="auto">{items.join(' · ')}</span></div> : null)}
             {s.corrected && <p className="suggest"><strong>Suggested rendering:</strong> <span dir={scenario && isRtl(seg?.back ? scenario.sourceLang : scenario.targetLang) ? 'rtl' : 'ltr'}>{s.corrected}</span></p>}
-            {s.missingTerms.length > 0 && <div className="language-list" dir="auto">{s.missingTerms.map((t) => <span key={t}>{t}</span>)}</div>}
+            {seg && seg.terms.length > 0 && (
+              <div className="language-list term-list" dir="auto">
+                {seg.terms.map((t) => { const word = t.target; const norm = (x: string) => x.trim().toLowerCase(); const gone = s.missingTerms.some((m) => norm(m) === norm(t.target) || norm(m) === norm(t.source)); return <span key={t.source + t.target} className={gone ? 'term miss' : 'term ok'}>{gone ? '✗' : '✓'} {word}</span> })}
+              </div>
+            )}
+            {s.missingTerms.length > 0 && seg?.terms.length === 0 && <div className="language-list" dir="auto">{s.missingTerms.map((t) => <span key={t}>{t}</span>)}</div>}
           </article>
         )
       })}
