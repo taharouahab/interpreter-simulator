@@ -76,7 +76,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   }, [stage])
   useEffect(() => {
     const nx = scenario?.segments[index + 1]
-    if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang)
+    if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester')
   }, [index, scenario])
   // The call flows on its own: after each answer the next speaker is played automatically.
   useEffect(() => {
@@ -112,7 +112,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     advancing.current = false; clearTimeout(silenceTimer.current)
     const rate = mode === 'slow' ? 0.72 : cur === 'fast' ? 1.3 : 0.95
     if (cur === 'noisy') stopNoise.current = startNoise()
-    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate)
+    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : 'requester')
   }
 
   playRef.current = () => play('first')
@@ -184,7 +184,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     if (stage !== 'closing' || closeStep !== 'reply') return
     let done = false
     const next = () => { if (!done) { done = true; setTimeout(() => setCloseStep('end'), 500) } }
-    const stop = speakNice(REQUESTER_REPLY, 'en-GB', next)
+    const stop = speakNice(REQUESTER_REPLY, 'en-GB', next, 0.95, 'requester')
     const t = setTimeout(next, canSpeak ? 12000 : 3000)
     return () => { done = true; clearTimeout(t); stop() }
   }, [stage, closeStep])

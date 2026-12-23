@@ -163,7 +163,8 @@ async function transcribe(body) {
 
 // ---- Natural voice for the lines the other party speaks (Gemini TTS; falls back to the phone's own voice) ----
 const TTS_MODEL = process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts'
-const TTS_VOICE = process.env.TTS_VOICE || 'Kore'
+// Each speaker gets a fixed voice so two people never sound alike: requester = man, other party = a different man, 'otherF' = woman.
+const TTS_VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_FEMALE || process.env.TTS_VOICE || 'Kore' }
 const TTS_LIMIT = Number(process.env.DAILY_TTS_LIMIT || 300)
 const ttsUsage = new Map()
 const ttsCache = new Map() // identical lines (the built-in scenarios) are generated once for everyone
@@ -187,7 +188,9 @@ async function speakText(body) {
   const text = clean(body.text).slice(0, 700)
   if (text.length < 2) return { code: 400, body: { error: 'no text' } }
   const lang = /^ar/i.test(String(body.lang ?? '')) ? 'ar' : /^fr/i.test(String(body.lang ?? '')) ? 'fr' : 'en'
-  const key = lang + '|' + text
+  const who = Object.hasOwn(TTS_VOICES, body.who) ? body.who : 'other'
+  const voice = TTS_VOICES[who]
+  const key = lang + '|' + voice + '|' + text
   if (ttsCache.has(key)) return { code: 200, body: { audio: ttsCache.get(key) } }
   const style = lang === 'ar' ? 'Say this in clear, natural Modern Standard Arabic, at a calm, professional pace, like a native speaker' : lang === 'fr' ? 'Say this in natural French, at a calm, professional pace' : 'Say this in natural English, at a calm, professional pace'
   const r = await fetch(`${GEMINI_API}/v1beta/models/${TTS_MODEL}:generateContent`, {
@@ -195,7 +198,7 @@ async function speakText(body) {
     headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({
       contents: [{ parts: [{ text: `${style}: ${text}` }] }],
-      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } } } },
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
     }),
   })
   if (!r.ok) throw new Error(`Gemini TTS ${r.status}`)
