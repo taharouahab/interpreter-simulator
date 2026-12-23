@@ -263,6 +263,59 @@ function passwordOk(req) {
   const b = crypto.createHash('sha256').update(PASSWORD).digest()
   return crypto.timingSafeEqual(a, b)
 }
+// Demo mode: visitors without the password get a small, shared daily AI budget (scoring, voice, transcription only).
+const DEMO_LIMIT = Number(process.env.DEMO_DAILY_LIMIT ?? 40) // total demo AI calls per day, all visitors together (0 = demo off)
+const DEMO_IP_LIMIT = Number(process.env.DEMO_IP_LIMIT ?? 12) // demo AI calls per visitor per day
+const DEMO_VOICE_LIMIT = Number(process.env.DEMO_VOICE_DAILY_LIMIT ?? 80) // demo voice lines per day, all visitors together
+const DEMO_VOICE_IP_LIMIT = Number(process.env.DEMO_VOICE_IP_LIMIT ?? 30)
+const demoUsage = { day: '', kinds: { ai: { total: 0, ips: new Map() }, voice: { total: 0, ips: new Map() } } }
+const clientIp = (req) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim()
+function demoRoll() {
+  const day = new Date().toISOString().slice(0, 10)
+  if (demoUsage.day !== day) { demoUsage.day = day; for (const k of Object.values(demoUsage.kinds)) { k.total = 0; k.ips.clear() } }
+}
+const demoOn = () => !!PASSWORD && DEMO_LIMIT > 0
+const demoLeft = () => { demoRoll(); return Math.max(0, DEMO_LIMIT - demoUsage.kinds.ai.total) }
+const isDemo = (req) => demoOn() && !passwordOk(req) && req.headers['x-demo'] === '1'
+// Returns null when the call may go ahead, otherwise the error to send. AI (scoring, transcription) and voice have separate budgets.
+function demoBlocked(req, kind) {
+  demoRoll()
+  const u = demoUsage.kinds[kind], max = kind === 'voice' ? DEMO_VOICE_LIMIT : DEMO_LIMIT, maxIp = kind === 'voice' ? DEMO_VOICE_IP_LIMIT : DEMO_IP_LIMIT
+  const ip = clientIp(req), mine = u.ips.get(ip) ?? 0
+  if (u.total >= max) return 'The free demo has reached its daily limit. Please come back tomorrow or request access.'
+  if (mine >= maxIp) return 'You have used your free demo for today. Request access to keep practising.'
+  u.total += 1; u.ips.set(ip, mine + 1)
+  return null
+}
+// Calls a route may serve: full access (password) or a demo visitor within the demo budget.
+function gate(req, send, { allowDemo, kind = 'ai' }) {
+  if (passwordOk(req)) return { demo: false, ok: true }
+  if (allowDemo && isDemo(req)) {
+    const msg = demoBlocked(req, kind)
+    if (msg) { send(429, { error: msg, demo: true }); return { ok: false } }
+    return { demo: true, ok: true }
+  }
+  send(401, { error: 'password required' }); return { ok: false }
+}
+
+// Access requests (saved to Supabase table access_requests)
+const reqUsage = { day: '', total: 0, ips: new Map() }
+async function saveAccessRequest(req, body) {
+  const day = new Date().toISOString().slice(0, 10)
+  if (reqUsage.day !== day) { reqUsage.day = day; reqUsage.total = 0; reqUsage.ips.clear() }
+  if (body.website) return { code: 200, body: { ok: true } } // honeypot: bots fill this in, people never see it
+  const ip = clientIp(req)
+  const mine = (reqUsage.ips.get(ip) ?? 0) + 1
+  if (mine > 5 || reqUsage.total >= 100) return { code: 429, body: { error: 'Too many requests today. Please try again tomorrow.' } }
+  const clean = (v, n) => String(v ?? '').trim().slice(0, n)
+  const name = clean(body.name, 80), email = clean(body.email, 120).toLowerCase(), role = clean(body.role, 60), message = clean(body.message, 600)
+  if (name.length < 2) return { code: 400, body: { error: 'Please enter your name.' } }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { code: 400, body: { error: 'Please enter a valid email address.' } }
+  reqUsage.ips.set(ip, mine); reqUsage.total += 1
+  const w = await fetch(`${SB_URL}/rest/v1/access_requests`, { method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' }, body: JSON.stringify({ name, email, role, message }) })
+  if (!w.ok) throw new Error(`database write ${w.status}`)
+  return { code: 200, body: { ok: true } }
+}
 function overLimit(req) {
   const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim()
   const day = new Date().toISOString().slice(0, 10)
@@ -284,20 +337,26 @@ function serveStatic(req, res) {
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
+  if (req.method === 'POST' && req.url === '/api/request-access') {
+    if (!SYNC_ON) return send(503, { error: 'Requests are not set up yet.' })
+    let raw = ''
+    for await (const chunk of req) { raw += chunk; if (raw.length > 5000) return send(413, { error: 'too large' }) }
+    try { const out = await saveAccessRequest(req, JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('request failed:', String(e.message ?? e)); return send(500, { error: 'Could not send your request. Please try again.' }) }
+  }
   if (req.method === 'POST' && req.url === '/api/transcribe') {
-    if (!passwordOk(req)) return send(401, { error: 'password required' })
+    const g = gate(req, send, { allowDemo: true }); if (!g.ok) return
     if (PROVIDER !== 'gemini') return send(503, { error: 'transcription needs Gemini' })
-    if (overLimit(req)) return send(429, { error: 'daily limit reached' })
+    if (!g.demo && overLimit(req)) return send(429, { error: 'daily limit reached' })
     let raw = ''
     for await (const chunk of req) { raw += chunk; if (raw.length > 2_500_000) return send(413, { error: 'too large' }) }
     try { const out = await transcribe(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('transcribe failed:', String(e.message ?? e)); return send(500, { error: 'transcription failed' }) }
   }
   if (req.method === 'POST' && req.url === '/api/speak') {
-    if (!passwordOk(req)) return send(401, { error: 'password required' })
+    const g = gate(req, send, { allowDemo: true, kind: 'voice' }); if (!g.ok) return
     if (PROVIDER !== 'gemini') return send(503, { error: 'voice needs Gemini' })
-    if (overTtsLimit(req)) return send(429, { error: 'daily voice limit reached' })
+    if (!g.demo && overTtsLimit(req)) return send(429, { error: 'daily voice limit reached' })
     let raw = ''
     for await (const chunk of req) { raw += chunk; if (raw.length > 5000) return send(413, { error: 'too large' }) }
     try { const out = await speakText(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('speak failed:', String(e.message ?? e)); return send(500, { error: 'voice failed' }) }
@@ -311,9 +370,9 @@ http.createServer(async (req, res) => {
     try { const out = await syncHistory(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('sync failed:', String(e.message ?? e)); return send(500, { error: 'sync failed' }) }
   }
   if (req.method !== 'POST' || (req.url !== '/api/assess' && req.url !== '/api/generate')) return send(404, { error: 'not found' })
-  if (!passwordOk(req)) return send(401, { error: 'password required' })
+  const g = gate(req, send, { allowDemo: req.url === '/api/assess' }); if (!g.ok) return
   if (!PROVIDER) return send(503, { error: 'Set GEMINI_API_KEY or ANTHROPIC_API_KEY' })
-  if (overLimit(req)) return send(429, { error: 'daily limit reached' })
+  if (!g.demo && overLimit(req)) return send(429, { error: 'daily limit reached' })
   let raw = ''
   for await (const chunk of req) { raw += chunk; if (raw.length > 200_000) return send(413, { error: 'too large' }) }
   try { const body = JSON.parse(raw); send(200, req.url === '/api/generate' ? await generate(body) : await assess(body)) } catch (e) { console.error(e); send(500, { error: String(e.message ?? e) }) }

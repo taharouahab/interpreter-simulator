@@ -1,5 +1,5 @@
 import type { Scenario, Session } from '../types'
-import { authHeaders } from './auth'
+import { authHeaders, getDemo } from './auth'
 import { loadGenerated, loadSessions, replaceGenerated, replaceSessions } from './storage'
 
 const KEY = 'interpreter-sim-sync'
@@ -28,7 +28,7 @@ export async function syncNow(creds: SyncCreds): Promise<SyncResult> {
       body: JSON.stringify({ name: creds.name, code: creds.code, sessions: loadSessions(), generated: loadGenerated() }),
       signal: AbortSignal.timeout(20000),
     })
-    if (res.status === 401) return { ok: false, message: 'Unlock AI first with the lock button at the top, then try again.' }
+    if (res.status === 401) return { ok: false, message: getDemo() ? 'Syncing across devices is part of full access. Use Request access at the top to ask for it.' : 'Unlock AI first with the lock button at the top, then try again.' }
     if (res.status === 400) return { ok: false, message: 'Use a name of at least 3 characters and a code of at least 6.' }
     if (res.status === 429) return { ok: false, message: 'Daily sync limit reached. Try again tomorrow.' }
     if (res.status === 503) return { ok: false, message: 'Sync is not set up on this server yet.' }

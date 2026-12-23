@@ -1,4 +1,5 @@
-import { authHeaders, setPassword } from './lib/auth'
+import { authHeaders, getDemo, getPassword, setDemo, setPassword } from './lib/auth'
+import RequestAccess from './components/RequestAccess'
 import { useEffect, useState } from 'react'
 import './App.css'
 import Dashboard from './pages/Dashboard'
@@ -31,11 +32,20 @@ function App() {
   const [ai, setAi] = useState<boolean | null>(null)
   const [locked, setLocked] = useState(false)
   const [tick, setTick] = useState(0)
+  const [demoOffered, setDemoOffered] = useState(false)
+  const [requests, setRequests] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [demoLeft, setDemoLeft] = useState(0)
   useEffect(() => {
-    fetch('/api/health', { headers: authHeaders() }).then((r) => r.json()).then((h: { ai?: boolean; locked?: boolean; unlocked?: boolean }) => {
-      setLocked(!!h.locked && !h.unlocked); setAi(!!h.ai && (!h.locked || !!h.unlocked))
+    fetch('/api/health', { headers: authHeaders() }).then((r) => r.json()).then((h: { ai?: boolean; locked?: boolean; unlocked?: boolean; demo?: boolean; demoLeft?: number; requests?: boolean }) => {
+      setLocked(!!h.locked && !h.unlocked); setDemoOffered(!!h.demo); setDemoLeft(h.demoLeft ?? 0); setRequests(!!h.requests)
+      setAi(!!h.ai && (!h.locked || !!h.unlocked || (!!h.demo && getDemo() && (h.demoLeft ?? 0) > 0)))
     }).catch(() => setAi(false))
   }, [tick])
+  const lock = () => { setPassword(''); setTick((t) => t + 1) }
+  const startDemo = () => { setDemo(true); setTick((t) => t + 1) }
+  const stopDemo = () => { setDemo(false); setTick((t) => t + 1) }
+  const inDemo = locked && demoOffered && getDemo()
   const unlock = () => {
     const v = window.prompt('Password for AI scoring and scenario generation:')
     if (v === null) return
@@ -70,7 +80,7 @@ function App() {
         <header className="topbar">
           <div className="mobile-brand">IS <strong>Interpreter Simulator</strong></div>
           <span className="workspace-label">PROFESSIONAL TRAINING WORKSPACE</span>
-          <div className="status"><span className={`status-dot ${ai ? '' : 'off'}`} /> {ai ? 'AI scoring on' : 'Local scoring'}{locked && <button className="unlock" onClick={unlock}>🔒 Unlock AI</button>}</div>
+          <div className="status"><span className={`status-dot ${ai ? '' : 'off'}`} /> {ai ? 'AI scoring on' : 'Local scoring'}{inDemo && <span className="demo-tag">Demo · {demoLeft} AI uses left today</span>}{locked && <button className="unlock" onClick={unlock}>🔒 Unlock AI</button>}{locked && demoOffered && !getDemo() && <button className="unlock" onClick={startDemo}>✨ Try the demo</button>}{inDemo && <button className="unlock" onClick={stopDemo}>Leave demo</button>}{locked && requests && <button className="unlock" onClick={() => setAsking(true)}>✉ Request access</button>}{!locked && ai && getPassword() && <button className="unlock" onClick={lock}>🔓 Lock AI</button>}</div>
         </header>
         <nav className="mobile-nav">
           {nav.map((n) => (
@@ -84,6 +94,8 @@ function App() {
         {route.page === 'assessment' && <Assessment go={go} sessionId={route.sessionId} />}
         {route.page === 'terminology' && <Terminology />}
         {route.page === 'history' && <History go={go} />}
+
+        {asking && <RequestAccess onClose={() => setAsking(false)} />}
 
         <footer>INTERPRETER SIMULATOR <span>·</span> PROFESSIONAL PRACTICE, POWERED BY AI</footer>
       </main>
