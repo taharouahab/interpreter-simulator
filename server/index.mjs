@@ -303,6 +303,9 @@ function gate(req, send, { allowDemo, kind = 'ai' }) {
 
 // Optional phone alert for each new access request, through the free ntfy app. Only name and role are sent, never the email.
 const NTFY_TOPIC = /^[A-Za-z0-9_-]{8,64}$/.test(process.env.NTFY_TOPIC || '') ? process.env.NTFY_TOPIC : ''
+// Why alerts are on or off, shown in /api/health and at startup (never the topic itself).
+const NTFY_STATE = NTFY_TOPIC ? 'on' : (process.env.NTFY_TOPIC ? 'invalid: use only letters, digits, - and _ (8-64 characters), no spaces and no web address' : 'missing: NTFY_TOPIC is not set on this service')
+console.log('request alerts:', NTFY_STATE)
 const NTFY_URL = (process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/+$/, '')
 async function notifyRequest(name, role) {
   if (!NTFY_TOPIC) return
@@ -351,7 +354,7 @@ function serveStatic(req, res) {
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
   if (req.method === 'POST' && req.url === '/api/request-access') {
     if (!SYNC_ON) return send(503, { error: 'Requests are not set up yet.' })
