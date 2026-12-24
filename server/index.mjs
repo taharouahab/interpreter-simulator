@@ -301,6 +301,16 @@ function gate(req, send, { allowDemo, kind = 'ai' }) {
   send(401, { error: 'password required' }); return { ok: false }
 }
 
+// Optional phone alert for each new access request, through the free ntfy app. Only name and role are sent, never the email.
+const NTFY_TOPIC = /^[A-Za-z0-9_-]{8,64}$/.test(process.env.NTFY_TOPIC || '') ? process.env.NTFY_TOPIC : ''
+const NTFY_URL = (process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/+$/, '')
+async function notifyRequest(name, role) {
+  if (!NTFY_TOPIC) return
+  try {
+    await fetch(`${NTFY_URL}/${NTFY_TOPIC}`, { method: 'POST', headers: { Title: 'New access request', Tags: 'envelope' }, body: `${name}${role ? ' (' + role + ')' : ''} asked for access. Open Supabase > access_requests for the details.`, signal: AbortSignal.timeout(5000) })
+  } catch (e) { console.error('notify failed:', String(e.message ?? e)) }
+}
+
 // Access requests (saved to Supabase table access_requests)
 const reqUsage = { day: '', total: 0, ips: new Map() }
 async function saveAccessRequest(req, body) {
@@ -317,6 +327,7 @@ async function saveAccessRequest(req, body) {
   reqUsage.ips.set(ip, mine); reqUsage.total += 1
   const w = await fetch(`${SB_URL}/rest/v1/access_requests`, { method: 'POST', headers: { ...sbHeaders, Prefer: 'return=minimal' }, body: JSON.stringify({ name, email, role, message }) })
   if (!w.ok) throw new Error(`database write ${w.status}`)
+  void notifyRequest(name, role)
   return { code: 200, body: { ok: true } }
 }
 function overLimit(req) {
