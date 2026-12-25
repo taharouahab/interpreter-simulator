@@ -282,8 +282,8 @@ function passwordOk(req) {
 // Demo mode: visitors without the password get a small, shared daily AI budget (scoring, voice, transcription only).
 const DEMO_LIMIT = Number(process.env.DEMO_DAILY_LIMIT ?? 40) // total demo AI calls per day, all visitors together (0 = demo off)
 const DEMO_IP_LIMIT = Number(process.env.DEMO_IP_LIMIT ?? 12) // demo AI calls per visitor per day
-const DEMO_VOICE_LIMIT = Number(process.env.DEMO_VOICE_DAILY_LIMIT ?? 80) // demo voice lines per day, all visitors together
-const DEMO_VOICE_IP_LIMIT = Number(process.env.DEMO_VOICE_IP_LIMIT ?? 30)
+const DEMO_VOICE_LIMIT = Number(process.env.DEMO_VOICE_DAILY_LIMIT ?? 240) // demo voice lines per day, all visitors together
+const DEMO_VOICE_IP_LIMIT = Number(process.env.DEMO_VOICE_IP_LIMIT ?? 45)
 const demoUsage = { day: '', kinds: { ai: { total: 0, ips: new Map() }, voice: { total: 0, ips: new Map() } } }
 const clientIp = (req) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim()
 function demoRoll() {

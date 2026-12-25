@@ -138,27 +138,33 @@ function fetchClip(text: string, lang: string, who: Who, mood: Mood = 'calm'): P
 
 // What happened with the natural voice, so the app can tell the user why a phone voice is being used.
 let lastIssue = ''
-let lastPrep = { arabic: 0, failed: false }
+let lastPrep = { arabic: 0, failed: false } // 'arabic' counts every natural-voice line prepared, in any language
 export function voiceNote(): string {
   if (lastPrep.arabic === 0) return ''
-  if (!betterOff && !lastPrep.failed) return '🔊 Natural Arabic voices are ready.'
-  return `🔈 The natural Arabic voice is unavailable${lastIssue ? ` (${lastIssue})` : ''}. Your phone's own Arabic voice will be used, and it may not match the speaker's gender.`
+  if (!betterOff && !lastPrep.failed) return '🔊 Natural voices are ready.'
+  return `🔈 The natural voice is unavailable${lastIssue ? ` (${lastIssue})` : ''}. Your phone's own voices will be used, and they may not match the speaker's gender.`
 }
 
-const wantsBetter = (lang: string) => lang.toLowerCase().startsWith('ar') && !betterOff
+// Natural (server) voices are used for every language, because phone voices cannot be chosen by gender on most phones.
+const wantsBetter = (lang: string) => /^(ar|fr|en)/i.test(lang) && !betterOff
 
 // A speaker must keep one voice for the whole call. All natural-voice lines are prepared before the call starts;
 // if any line of a speaker cannot be prepared, that speaker uses the device voice for the entire call (never a mix).
 const deviceOnly = new Set<Who>()
-let prep: Promise<void> | null = null
+const preps = new Map<Who, Promise<void>>()
 export function prepareVoices(lines: { text: string; lang: string; who: Who; mood?: Mood }[]): Promise<void> {
   deviceOnly.clear(); if (!betterOff) lastIssue = ''
-  const arabic = wantsBetter('ar') ? lines.filter((l) => l.lang.toLowerCase().startsWith('ar')) : []
-  lastPrep = { arabic: lines.filter((l) => l.lang.toLowerCase().startsWith('ar')).length, failed: false }
-  const queue = [...arabic]
-  const worker = async () => { for (;;) { const l = queue.shift(); if (!l) return; if (!(await fetchClip(l.text, l.lang, l.who, l.mood))) deviceOnly.add(l.who) } }
-  prep = Promise.all([worker(), worker(), worker()]).then(() => { lastPrep.failed = deviceOnly.size > 0 })
-  return prep
+  preps.clear()
+  const natural = wantsBetter('en') ? lines.filter((l) => wantsBetter(l.lang)) : []
+  lastPrep = { arabic: natural.length, failed: false }
+  // Each speaker is prepared on its own, so a line only waits for its own speaker's other lines.
+  for (const who of new Set(natural.map((l) => l.who))) {
+    const queue = natural.filter((l) => l.who === who)
+    const worker = async () => { for (;;) { const l = queue.shift(); if (!l) return; if (!(await fetchClip(l.text, l.lang, l.who, l.mood))) deviceOnly.add(l.who) } }
+    preps.set(who, Promise.all([worker(), worker()]).then(() => undefined))
+  }
+  const all = Promise.all([...preps.values()]).then(() => { lastPrep.failed = deviceOnly.size > 0 })
+  return all
 }
 
 /** Start fetching the next line's audio while the trainee is still interpreting. */
@@ -186,7 +192,8 @@ export function speakNice(text: string, lang: string, onEnd: () => void, rate = 
   let audio: HTMLAudioElement | null = null
   let fallback: (() => void) | null = null
   const finish = () => { if (!stopped) { stopped = true; onEnd() } }
-  const ready: Promise<unknown> = prep ? Promise.race([prep, new Promise((r) => setTimeout(r, 15000))]) : Promise.resolve()
+  const mine = preps.get(who)
+  const ready: Promise<unknown> = mine ? Promise.race([mine, new Promise((r) => setTimeout(r, 15000))]) : Promise.resolve()
   void ready.then(() => {
     if (stopped) return null
     if (deviceOnly.has(who) || !wantsBetter(lang)) { fallback = speak(text, lang, finish, rate, who, mood); return null }
