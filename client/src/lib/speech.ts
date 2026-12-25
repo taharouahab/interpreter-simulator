@@ -117,13 +117,16 @@ function fetchClip(text: string, lang: string, who: Who, mood: Mood = 'calm'): P
           method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
           body: JSON.stringify({ text, lang, who, mood }), signal: AbortSignal.timeout(20000),
         })
-        if (res.status === 401 || res.status === 503 || res.status === 404) { betterOff = true; return null }
-        if (res.status === 429 || res.status === 400) return null
+        if (res.status === 401) { betterOff = true; lastIssue = 'password needed: tap Unlock AI or Try the demo'; return null }
+        if (res.status === 503 || res.status === 404) { betterOff = true; lastIssue = 'voice is not set up on the server'; return null }
+        if (res.status === 429) { lastIssue = 'daily voice limit reached'; return null }
+        if (res.status === 400) { lastIssue = 'line rejected'; return null }
+        if (res.status >= 500) { const j = (await res.json().catch(() => ({}))) as { reason?: string }; lastIssue = j.reason ?? 'server error' }
         if (res.ok) {
           const j = (await res.json()) as { audio?: string }
           if (j.audio) return 'data:audio/wav;base64,' + j.audio
         }
-      } catch { /* try again */ }
+      } catch { lastIssue = 'no connection'; /* try again */ }
       await new Promise((r) => setTimeout(r, 700))
     }
     return null
@@ -133,6 +136,15 @@ function fetchClip(text: string, lang: string, who: Who, mood: Mood = 'calm'): P
   return p
 }
 
+// What happened with the natural voice, so the app can tell the user why a phone voice is being used.
+let lastIssue = ''
+let lastPrep = { arabic: 0, failed: false }
+export function voiceNote(): string {
+  if (lastPrep.arabic === 0) return ''
+  if (!betterOff && !lastPrep.failed) return '🔊 Natural Arabic voices are ready.'
+  return `🔈 The natural Arabic voice is unavailable${lastIssue ? ` (${lastIssue})` : ''}. Your phone's own Arabic voice will be used, and it may not match the speaker's gender.`
+}
+
 const wantsBetter = (lang: string) => lang.toLowerCase().startsWith('ar') && !betterOff
 
 // A speaker must keep one voice for the whole call. All natural-voice lines are prepared before the call starts;
@@ -140,19 +152,35 @@ const wantsBetter = (lang: string) => lang.toLowerCase().startsWith('ar') && !be
 const deviceOnly = new Set<Who>()
 let prep: Promise<void> | null = null
 export function prepareVoices(lines: { text: string; lang: string; who: Who; mood?: Mood }[]): Promise<void> {
-  deviceOnly.clear()
+  deviceOnly.clear(); if (!betterOff) lastIssue = ''
   const arabic = wantsBetter('ar') ? lines.filter((l) => l.lang.toLowerCase().startsWith('ar')) : []
+  lastPrep = { arabic: lines.filter((l) => l.lang.toLowerCase().startsWith('ar')).length, failed: false }
   const queue = [...arabic]
   const worker = async () => { for (;;) { const l = queue.shift(); if (!l) return; if (!(await fetchClip(l.text, l.lang, l.who, l.mood))) deviceOnly.add(l.who) } }
-  prep = Promise.all([worker(), worker(), worker()]).then(() => undefined)
+  prep = Promise.all([worker(), worker(), worker()]).then(() => { lastPrep.failed = deviceOnly.size > 0 })
   return prep
 }
 
 /** Start fetching the next line's audio while the trainee is still interpreting. */
 export function warmVoice(text: string, lang: string, who: Who = 'other', mood: Mood = 'calm') { if (wantsBetter(lang)) void fetchClip(text, lang, who, mood) }
 
+/** Play a real recording. Only if the file cannot be played does it fall back to the machine voice for that line. */
+function playRecording(clip: string, text: string, lang: string, onEnd: () => void, rate: number, who: Who, mood: Mood): () => void {
+  let stopped = false
+  let audio: HTMLAudioElement | null = new Audio(clip)
+  let fallback: (() => void) | null = null
+  const finish = () => { if (!stopped) { stopped = true; onEnd() } }
+  const failed = () => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate, who, mood) }
+  audio.playbackRate = Math.min(2, Math.max(0.5, rate / 0.95))
+  audio.onended = finish
+  audio.onerror = failed
+  audio.play().catch(failed)
+  return () => { stopped = true; audio?.pause(); fallback?.() }
+}
+
 /** Speak with the natural voice when available (Arabic), otherwise with the device voice. */
-export function speakNice(text: string, lang: string, onEnd: () => void, rate = 0.95, who: Who = 'other', mood: Mood = 'calm'): () => void {
+export function speakNice(text: string, lang: string, onEnd: () => void, rate = 0.95, who: Who = 'other', mood: Mood = 'calm', clip?: string): () => void {
+  if (clip) return playRecording(clip, text, lang, onEnd, rate, who, mood)
   if (!wantsBetter(lang)) return speak(text, lang, onEnd, rate, who, mood)
   let stopped = false
   let audio: HTMLAudioElement | null = null

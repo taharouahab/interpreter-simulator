@@ -3,8 +3,9 @@ import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
 import { clearTakes } from '../lib/takes'
-import { canListen, canSpeak, lacksVoice, listen, prepareVoices, speakNice, warmVoice } from '../lib/speech'
+import { canListen, canSpeak, lacksVoice, listen, prepareVoices, speakNice, voiceNote, warmVoice } from '../lib/speech'
 import type { Mood } from '../lib/speech'
+import { clipUrl, lineKey, loadRecordings } from '../lib/recorded'
 import { askExample, checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
@@ -31,6 +32,8 @@ const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
   { id: 'mixed', label: 'Mixed', hint: 'Conditions change during the call' },
 ]
 // Upset and hesitant describe the other party for the WHOLE call, so each person keeps one voice and one tone. Mixed only varies speed and line noise.
+// What the requester says when asked whether there is anything else, in the requester's own language.
+const REPLIES: Record<string, string> = { en: "There's nothing else. Thank you, interpreter.", fr: "Non, c'est tout. Merci, interprète." }
 const MIXED: Conditions[] = ['clear', 'fast', 'noisy']
 const condFor = (c: Conditions, i: number, back?: boolean): Conditions => (c === 'mixed' ? MIXED[i % MIXED.length] : (c === 'upset' || c === 'hesitant') && !back ? 'clear' : c)
 const moodOf = (c: Conditions): Mood => (c === 'upset' ? 'upset' : c === 'hesitant' ? 'hesitant' : 'calm')
@@ -54,6 +57,17 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [closeStep, setCloseStep] = useState<'ask' | 'reply' | 'end'>('ask')
   const askP = useRef<Promise<string>>(Promise.resolve(''))
   const [conditions, setConditions] = useState<Conditions>('clear')
+  const [voiceMsg, setVoiceMsg] = useState('')
+  const REQUESTER_REPLY = REPLIES[scenario?.sourceLang.slice(0, 2) ?? 'en'] ?? REPLIES.en
+  const replyLang = scenario?.sourceLang ?? 'en-GB'
+  const [recKeys, setRecKeys] = useState<Set<string>>(new Set())
+  useEffect(() => { void loadRecordings().then(setRecKeys) }, [])
+  // A speaker uses real recordings only when EVERY line of that speaker in this scenario is recorded, so one person never switches between a real voice and a machine voice.
+  const rec = (() => {
+    const need = { requester: [lineKey(replyLang, REQUESTER_REPLY)], other: [] as string[] }
+    for (const s of scenario?.segments ?? []) (s.back ? need.other : need.requester).push(lineKey(s.back ? scenario!.targetLang : scenario!.sourceLang, s.text))
+    return { requester: scenario !== undefined && need.requester.every((k) => recKeys.has(k)), other: scenario !== undefined && need.other.length > 0 && need.other.every((k) => recKeys.has(k)) }
+  })()
   const [elapsed, setElapsed] = useState(0)
   const callStart = useRef(0)
   const helps = useRef({ repeat: 0, slow: 0 })
@@ -84,13 +98,13 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   // Prepare every natural-voice line before the call starts, so each speaker keeps one voice throughout.
   useEffect(() => {
     if (!scenario) return
-    const t = setTimeout(() => void prepareVoices(scenario.segments.map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : 'requester' as const, mood: moodOf(condFor(conditions, i, s.back)) }))), 900)
+    const t = setTimeout(() => void prepareVoices(scenario.segments.filter((s) => !(s.back ? rec.other : rec.requester)).map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : 'requester' as const, mood: moodOf(condFor(conditions, i, s.back)) }))).then(() => setVoiceMsg(voiceNote())), 900)
     return () => clearTimeout(t)
-  }, [scenario, conditions])
+  }, [scenario, conditions, rec.requester, rec.other])
   useEffect(() => {
     const nx = scenario?.segments[index + 1]
-    if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester', moodOf(condFor(conditions, index + 1, nx.back)))
-  }, [index, scenario, conditions])
+    if (scenario && nx) if (!(nx.back ? rec.other : rec.requester)) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester', moodOf(condFor(conditions, index + 1, nx.back)))
+  }, [index, scenario, conditions, rec.requester, rec.other])
   // The call flows on its own: after each answer the next speaker is played automatically.
   useEffect(() => {
     if (stage === 'segments' && autoRef.current) {
@@ -124,7 +138,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     advancing.current = false; clearTimeout(silenceTimer.current)
     const rate = mode === 'slow' ? 0.72 : cur === 'fast' ? 1.3 : cur === 'upset' ? 1.12 : cur === 'hesitant' ? 0.8 : 0.95
     if (cur === 'noisy') stopNoise.current = startNoise()
-    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : 'requester', moodOf(cur))
+    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : 'requester', moodOf(cur), (seg.back ? rec.other : rec.requester) ? clipUrl(speakLang, seg.text) : undefined)
   }
 
   playRef.current = () => play('first')
@@ -190,13 +204,12 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     setCloseStep('reply')
   }
   const requesterName = scenario.segments.find((g) => !g.back)?.speaker ?? 'Requester'
-  const REQUESTER_REPLY = "There's nothing else. Thank you, interpreter."
   // The requester answers the interpreter's question, then the interpreter closes the call.
   useEffect(() => {
     if (stage !== 'closing' || closeStep !== 'reply') return
     let done = false
     const next = () => { if (!done) { done = true; setTimeout(() => setCloseStep('end'), 500) } }
-    const stop = speakNice(REQUESTER_REPLY, 'en-GB', next, 0.95, 'requester')
+    const stop = speakNice(REQUESTER_REPLY, replyLang, next, 0.95, 'requester', 'calm', rec.requester ? clipUrl(replyLang, REQUESTER_REPLY) : undefined)
     const t = setTimeout(next, canSpeak ? 12000 : 3000)
     return () => { done = true; clearTimeout(t); stop() }
   }, [stage, closeStep])
@@ -231,6 +244,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             <div className="eyebrow">LINE CONDITIONS</div>
             <div className="chips">{CONDITIONS.map((c) => <button key={c.id} type="button" className={`chip ${conditions === c.id ? 'on' : ''}`} title={c.hint} onClick={() => setConditions(c.id)}>{c.label}</button>)}</div>
             <small className="muted">{CONDITIONS.find((c) => c.id === conditions)?.hint}</small>
+            {(rec.requester || rec.other) && <small className="muted voice-note">🎙 Real voice recordings: {[rec.requester && 'requester', rec.other && 'other party'].filter(Boolean).join(' and ')}.</small>}
+            {voiceMsg && <small className="muted voice-note">{voiceMsg}</small>}
           </div>
           <label className="check"><input type="checkbox" checked={protocolOn} onChange={(e) => setProtocolOnState(e.target.checked)} /> Practise the opening script when I answer, and the closing script at the end</label>
           {protocolOn && (

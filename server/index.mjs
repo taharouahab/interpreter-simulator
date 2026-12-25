@@ -163,6 +163,9 @@ async function transcribe(body) {
 
 // ---- Natural voice for the lines the other party speaks (Gemini TTS; falls back to the phone's own voice) ----
 const TTS_MODEL = process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts'
+// If the first model name is not found, try other known names, and remember the one that works.
+const TTS_MODELS = [...new Set([TTS_MODEL, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'])]
+let ttsModelIdx = 0
 // Each speaker gets a fixed voice so two people never sound alike: requester = man, other party = a different man, 'otherF' = woman.
 const TTS_VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_FEMALE || process.env.TTS_VOICE || 'Kore' }
 const TTS_LIMIT = Number(process.env.DAILY_TTS_LIMIT || 300)
@@ -196,14 +199,21 @@ async function speakText(body) {
   const style = lang === 'ar' ? 'Say this in clear, natural Modern Standard Arabic, at a calm, professional pace, like a native speaker' : lang === 'fr' ? 'Say this in natural French, at a calm, professional pace' : 'Say this in natural English, at a calm, professional pace'
   const tone = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ''
   const lead = mood === 'calm' ? style : style.replace(/, at a calm, professional pace/, '') + tone
-  const r = await fetch(`${GEMINI_API}/v1beta/models/${TTS_MODEL}:generateContent`, {
-    method: 'POST',
-    headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: `${lead}: ${text}` }] }],
-      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-    }),
-  })
+  let r
+  for (let n = 0; n < TTS_MODELS.length; n++) {
+    const model = TTS_MODELS[(ttsModelIdx + n) % TTS_MODELS.length]
+    r = await fetch(`${GEMINI_API}/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: `${lead}: ${text}` }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+      }),
+    })
+    if (r.ok) { ttsModelIdx = (ttsModelIdx + n) % TTS_MODELS.length; break }
+    if (r.status !== 404 && r.status !== 400) break // only a wrong model name is worth trying the next name for
+    console.error(`TTS model ${model} answered ${r.status}`)
+  }
   if (!r.ok) throw new Error(`Gemini TTS ${r.status}`)
   const out = await r.json()
   const part = out.candidates?.[0]?.content?.parts?.find((x) => x.inlineData?.data || x.inline_data?.data)
@@ -219,7 +229,7 @@ async function speakText(body) {
 const PASSWORD = process.env.APP_PASSWORD || ''
 const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 60) // AI requests per visitor (IP) per day
 const DIST = path.join(here, '..', 'client', 'dist')
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' }
 const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '')
 const SB_KEY = process.env.SUPABASE_KEY || ''
 const SYNC_ON = !!(SB_URL && SB_KEY)
@@ -345,6 +355,14 @@ function overLimit(req) {
   usage.set(k, n)
   return n > DAILY_LIMIT
 }
+// Recordings of real voices live in client/public/voices/<key>.mp3 (copied to client/dist/voices). This lists the keys.
+let voiceList = { at: 0, keys: [] }
+function listVoices() {
+  if (Date.now() - voiceList.at > 30000) {
+    try { voiceList = { at: Date.now(), keys: fs.readdirSync(path.join(DIST, 'voices')).filter((f) => /^[0-9a-f]{14}\.mp3$/.test(f)).map((f) => f.slice(0, 14)) } } catch { voiceList = { at: Date.now(), keys: [] } }
+  }
+  return voiceList.keys
+}
 function serveStatic(req, res) {
   let rel = decodeURIComponent((req.url ?? '/').split('?')[0])
   let file = path.normalize(path.join(DIST, rel))
@@ -359,6 +377,7 @@ http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
   if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
+  if (req.method === 'GET' && req.url === '/api/voices') return send(200, { keys: listVoices() })
   if (req.method === 'POST' && req.url === '/api/request-access') {
     if (!SYNC_ON) return send(503, { error: 'Requests are not set up yet.' })
     let raw = ''
@@ -379,7 +398,7 @@ http.createServer(async (req, res) => {
     if (!g.demo && overTtsLimit(req)) return send(429, { error: 'daily voice limit reached' })
     let raw = ''
     for await (const chunk of req) { raw += chunk; if (raw.length > 5000) return send(413, { error: 'too large' }) }
-    try { const out = await speakText(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('speak failed:', String(e.message ?? e)); return send(500, { error: 'voice failed' }) }
+    try { const out = await speakText(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('speak failed:', String(e.message ?? e)); return send(500, { error: 'voice failed', reason: String(e.message ?? e).slice(0, 80) }) }
   }
   if (req.method === 'POST' && req.url === '/api/history/sync') {
     if (!passwordOk(req)) return send(401, { error: 'password required' })
