@@ -4,6 +4,8 @@ export const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in wi
 
 /** Who is talking: the requester (doctor, officer...) is a man; the other party has a different voice. 'otherF' is a woman. */
 export type Who = 'requester' | 'other' | 'otherF'
+/** How a speaker sounds on a harder call. */
+export type Mood = 'calm' | 'upset' | 'hesitant'
 
 const MALE = /\b(male|man|homme|masculin|thomas|daniel|james|george|henri|jean|paul|mathieu|david|maged|tarik|hamed|naayf|majed|ahmed|omar|mohamed|reed|rishi|fred|alex|google uk english male)\b/i
 const FEMALE = /\b(female|femme|woman|f[eé]minin|amelie|amélie|audrey|marie|julie|virginie|samantha|karen|moira|tessa|kate|serena|zoe|victoria|laila|salma|zira|hazel|susan|google uk english female)\b/i
@@ -43,7 +45,7 @@ function pickVoice(lang: string, who: Who): Pick {
   return out
 }
 
-export function speak(text: string, lang: string, onEnd: () => void, rate = 0.95, who: Who = 'other'): () => void {
+export function speak(text: string, lang: string, onEnd: () => void, rate = 0.95, who: Who = 'other', mood: Mood = 'calm'): () => void {
   if (!canSpeak) { onEnd(); return () => {} }
   let cancelled = false, done = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -51,12 +53,13 @@ export function speak(text: string, lang: string, onEnd: () => void, rate = 0.95
   void voicesReady().then(() => {
     if (cancelled) return
     window.speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
+    // Hesitant speakers pause after commas; upset speakers sound higher and tenser.
+    const u = new SpeechSynthesisUtterance(mood === 'hesitant' ? text.replace(/([,;:،؛])\s/g, '$1 … ') : text)
     u.lang = lang
     u.rate = rate
     const { v, pitch } = pickVoice(lang, who)
     if (v) u.voice = v
-    u.pitch = pitch
+    u.pitch = Math.min(2, Math.max(0.1, pitch + (mood === 'upset' ? 0.18 : mood === 'hesitant' ? -0.05 : 0)))
     // Some browsers never fire onend; fall back to an estimated duration.
     timer = setTimeout(finish, text.split(/\s+/).length * 600 + 4000)
     u.onend = finish
@@ -102,8 +105,8 @@ export function lacksVoice(lang: string): boolean {
 const clips = new Map<string, Promise<string | null>>()
 let betterOff = false
 
-function fetchClip(text: string, lang: string, who: Who): Promise<string | null> {
-  const key = lang.slice(0, 2) + '|' + who + '|' + text
+function fetchClip(text: string, lang: string, who: Who, mood: Mood = 'calm'): Promise<string | null> {
+  const key = lang.slice(0, 2) + '|' + who + '|' + mood + '|' + text
   const hit = clips.get(key)
   if (hit) return hit
   const p = (async () => {
@@ -112,7 +115,7 @@ function fetchClip(text: string, lang: string, who: Who): Promise<string | null>
       try {
         const res = await fetch('/api/speak', {
           method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-          body: JSON.stringify({ text, lang, who }), signal: AbortSignal.timeout(20000),
+          body: JSON.stringify({ text, lang, who, mood }), signal: AbortSignal.timeout(20000),
         })
         if (res.status === 401 || res.status === 503 || res.status === 404) { betterOff = true; return null }
         if (res.status === 429 || res.status === 400) return null
@@ -136,21 +139,21 @@ const wantsBetter = (lang: string) => lang.toLowerCase().startsWith('ar') && !be
 // if any line of a speaker cannot be prepared, that speaker uses the device voice for the entire call (never a mix).
 const deviceOnly = new Set<Who>()
 let prep: Promise<void> | null = null
-export function prepareVoices(lines: { text: string; lang: string; who: Who }[]): Promise<void> {
+export function prepareVoices(lines: { text: string; lang: string; who: Who; mood?: Mood }[]): Promise<void> {
   deviceOnly.clear()
   const arabic = wantsBetter('ar') ? lines.filter((l) => l.lang.toLowerCase().startsWith('ar')) : []
   const queue = [...arabic]
-  const worker = async () => { for (;;) { const l = queue.shift(); if (!l) return; if (!(await fetchClip(l.text, l.lang, l.who))) deviceOnly.add(l.who) } }
+  const worker = async () => { for (;;) { const l = queue.shift(); if (!l) return; if (!(await fetchClip(l.text, l.lang, l.who, l.mood))) deviceOnly.add(l.who) } }
   prep = Promise.all([worker(), worker(), worker()]).then(() => undefined)
   return prep
 }
 
 /** Start fetching the next line's audio while the trainee is still interpreting. */
-export function warmVoice(text: string, lang: string, who: Who = 'other') { if (wantsBetter(lang)) void fetchClip(text, lang, who) }
+export function warmVoice(text: string, lang: string, who: Who = 'other', mood: Mood = 'calm') { if (wantsBetter(lang)) void fetchClip(text, lang, who, mood) }
 
 /** Speak with the natural voice when available (Arabic), otherwise with the device voice. */
-export function speakNice(text: string, lang: string, onEnd: () => void, rate = 0.95, who: Who = 'other'): () => void {
-  if (!wantsBetter(lang)) return speak(text, lang, onEnd, rate, who)
+export function speakNice(text: string, lang: string, onEnd: () => void, rate = 0.95, who: Who = 'other', mood: Mood = 'calm'): () => void {
+  if (!wantsBetter(lang)) return speak(text, lang, onEnd, rate, who, mood)
   let stopped = false
   let audio: HTMLAudioElement | null = null
   let fallback: (() => void) | null = null
@@ -158,16 +161,16 @@ export function speakNice(text: string, lang: string, onEnd: () => void, rate = 
   const ready: Promise<unknown> = prep ? Promise.race([prep, new Promise((r) => setTimeout(r, 15000))]) : Promise.resolve()
   void ready.then(() => {
     if (stopped) return null
-    if (deviceOnly.has(who) || !wantsBetter(lang)) { fallback = speak(text, lang, finish, rate, who); return null }
-    return fetchClip(text, lang, who)
+    if (deviceOnly.has(who) || !wantsBetter(lang)) { fallback = speak(text, lang, finish, rate, who, mood); return null }
+    return fetchClip(text, lang, who, mood)
   }).then((src) => {
     if (stopped || src === null) return
-    if (!src) { fallback = speak(text, lang, finish, rate, who); return }
+    if (!src) { fallback = speak(text, lang, finish, rate, who, mood); return }
     audio = new Audio(src)
     audio.playbackRate = Math.min(2, Math.max(0.5, rate / 0.95))
     audio.onended = finish
-    audio.onerror = () => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate, who) }
-    audio.play().catch(() => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate, who) })
+    audio.onerror = () => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate, who, mood) }
+    audio.play().catch(() => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate, who, mood) })
   })
   return () => { stopped = true; audio?.pause(); fallback?.() }
 }

@@ -35,7 +35,7 @@ export interface SegmentAttempt {
   condition?: Conditions // line condition for this segment
 }
 
-export type Conditions = 'clear' | 'fast' | 'noisy' | 'mixed'
+export type Conditions = 'clear' | 'fast' | 'noisy' | 'upset' | 'hesitant' | 'mixed'
 
 export interface SegmentScore {
   segmentIndex: number

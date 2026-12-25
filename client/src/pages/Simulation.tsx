@@ -4,6 +4,7 @@ import { assess } from '../lib/assess'
 import ScriptRecorder from '../components/ScriptRecorder'
 import { clearTakes } from '../lib/takes'
 import { canListen, canSpeak, lacksVoice, listen, prepareVoices, speakNice, warmVoice } from '../lib/speech'
+import type { Mood } from '../lib/speech'
 import { askExample, checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
@@ -25,8 +26,13 @@ const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
   { id: 'clear', label: 'Clear line', hint: 'Normal pace, good connection' },
   { id: 'fast', label: 'Fast speaker', hint: 'The speakers talk quickly' },
   { id: 'noisy', label: 'Noisy line', hint: 'Background noise on the line' },
+  { id: 'upset', label: 'Upset speaker', hint: 'A stressed or angry speaker: stay calm and keep to first person' },
+  { id: 'hesitant', label: 'Hesitant speaker', hint: 'Slow, unsure speech with pauses: do not fill the gaps' },
   { id: 'mixed', label: 'Mixed', hint: 'Conditions change during the call' },
 ]
+const MIXED: Conditions[] = ['clear', 'fast', 'upset', 'noisy', 'hesitant']
+const condFor = (c: Conditions, i: number): Conditions => (c === 'mixed' ? MIXED[i % MIXED.length] : c)
+const moodOf = (c: Conditions): Mood => (c === 'upset' ? 'upset' : c === 'hesitant' ? 'hesitant' : 'calm')
 const callerId = (id: string) => '+44 7700 900' + String(Array.from(id).reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1000, 7)).padStart(3, '0')
 
 export default function Simulation({ scenarioId, go }: { scenarioId?: string; go: (r: Route) => void }) {
@@ -76,12 +82,14 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   }, [stage])
   // Prepare every natural-voice line before the call starts, so each speaker keeps one voice throughout.
   useEffect(() => {
-    if (scenario) void prepareVoices(scenario.segments.map((s) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : 'requester' as const })))
-  }, [scenario])
+    if (!scenario) return
+    const t = setTimeout(() => void prepareVoices(scenario.segments.map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : 'requester' as const, mood: moodOf(condFor(conditions, i)) }))), 900)
+    return () => clearTimeout(t)
+  }, [scenario, conditions])
   useEffect(() => {
     const nx = scenario?.segments[index + 1]
-    if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester')
-  }, [index, scenario])
+    if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester', moodOf(condFor(conditions, index + 1)))
+  }, [index, scenario, conditions])
   // The call flows on its own: after each answer the next speaker is played automatically.
   useEffect(() => {
     if (stage === 'segments' && autoRef.current) {
@@ -102,8 +110,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const markFirstInput = () => { if (delay.current === null) delay.current = Math.round((Date.now() - endedAt.current) / 100) / 10 }
 
-  const condition = (i: number): Conditions => (conditions === 'mixed' ? (['clear', 'fast', 'noisy'] as const)[i % 3] : conditions)
-  const cur = condition(index)
+  const cur = condFor(conditions, index)
 
   // mode: 'first' plays the line; 'repeat' and 'slow' are the interpreter asking the speaker to repeat or slow down.
   const play = (mode: 'first' | 'repeat' | 'slow' = 'first') => {
@@ -114,9 +121,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     if (lacksVoice(speakLang)) setShowText(true)
     setPhase('playing'); setAnswer(''); answerRef.current = ''; delay.current = null; typed.current = false
     advancing.current = false; clearTimeout(silenceTimer.current)
-    const rate = mode === 'slow' ? 0.72 : cur === 'fast' ? 1.3 : 0.95
+    const rate = mode === 'slow' ? 0.72 : cur === 'fast' ? 1.3 : cur === 'upset' ? 1.12 : cur === 'hesitant' ? 0.8 : 0.95
     if (cur === 'noisy') stopNoise.current = startNoise()
-    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : 'requester')
+    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : 'requester', moodOf(cur))
   }
 
   playRef.current = () => play('first')
@@ -300,7 +307,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     <section className="section">
       <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Segment {index + 1} / {scenario.segments.length} · ⏱ {String(Math.floor(elapsed / 60)).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}</span></div>
       <div className="progress-bar"><div style={{ width: `${(index / scenario.segments.length) * 100}%` }} /></div>
-      <p className="context">{scenario.context}{cur !== 'clear' && <> <span className="cond-tag">{cur === 'fast' ? '⚡ Fast speaker' : '📶 Noisy line'}</span></>}</p>
+      <p className="context">{scenario.context}{cur !== 'clear' && <> <span className="cond-tag">{{ fast: '⚡ Fast speaker', noisy: '📶 Noisy line', upset: '😠 Upset speaker', hesitant: '😟 Hesitant speaker', clear: '', mixed: '' }[cur]}</span></>}</p>
 
       <article className="panel stage">
         {(() => {

@@ -79,7 +79,7 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
         return (
           <article className="panel">
             <div className="eyebrow">THE CALL</div>
-            <p>{mm && <>Duration <strong>{mm}</strong> · </>}Line: <strong>{{ clear: 'clear', fast: 'fast speaker', noisy: 'noisy line', mixed: 'mixed conditions' }[session.conditions ?? 'clear']}</strong> · Asked to repeat <strong>{helped}</strong> · Asked to slow down <strong>{slowed}</strong></p>
+            <p>{mm && <>Duration <strong>{mm}</strong> · </>}Line: <strong>{{ clear: 'clear', fast: 'fast speaker', noisy: 'noisy line', upset: 'upset speaker', hesitant: 'hesitant speaker', mixed: 'mixed conditions' }[session.conditions ?? 'clear']}</strong> · Asked to repeat <strong>{helped}</strong> · Asked to slow down <strong>{slowed}</strong></p>
             <p className="muted-note">Asking a speaker to repeat or slow down is a normal professional tool: use it rather than guess. If you ask on nearly every segment, work on note-taking and retention.</p>
           </article>
         )

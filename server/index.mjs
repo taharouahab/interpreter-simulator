@@ -190,14 +190,17 @@ async function speakText(body) {
   const lang = /^ar/i.test(String(body.lang ?? '')) ? 'ar' : /^fr/i.test(String(body.lang ?? '')) ? 'fr' : 'en'
   const who = Object.hasOwn(TTS_VOICES, body.who) ? body.who : 'other'
   const voice = TTS_VOICES[who]
-  const key = lang + '|' + voice + '|' + text
+  const mood = body.mood === 'upset' || body.mood === 'hesitant' ? body.mood : 'calm'
+  const key = lang + '|' + voice + '|' + mood + '|' + text
   if (ttsCache.has(key)) return { code: 200, body: { audio: ttsCache.get(key) } }
   const style = lang === 'ar' ? 'Say this in clear, natural Modern Standard Arabic, at a calm, professional pace, like a native speaker' : lang === 'fr' ? 'Say this in natural French, at a calm, professional pace' : 'Say this in natural English, at a calm, professional pace'
+  const tone = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ''
+  const lead = mood === 'calm' ? style : style.replace(/, at a calm, professional pace/, '') + tone
   const r = await fetch(`${GEMINI_API}/v1beta/models/${TTS_MODEL}:generateContent`, {
     method: 'POST',
     headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: `${style}: ${text}` }] }],
+      contents: [{ parts: [{ text: `${lead}: ${text}` }] }],
       generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
     }),
   })
