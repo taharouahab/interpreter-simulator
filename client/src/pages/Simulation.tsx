@@ -26,12 +26,13 @@ const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
   { id: 'clear', label: 'Clear line', hint: 'Normal pace, good connection' },
   { id: 'fast', label: 'Fast speaker', hint: 'The speakers talk quickly' },
   { id: 'noisy', label: 'Noisy line', hint: 'Background noise on the line' },
-  { id: 'upset', label: 'Upset speaker', hint: 'A stressed or angry speaker: stay calm and keep to first person' },
-  { id: 'hesitant', label: 'Hesitant speaker', hint: 'Slow, unsure speech with pauses: do not fill the gaps' },
+  { id: 'upset', label: 'Upset speaker', hint: 'The other party is stressed or angry throughout: stay calm, keep to first person' },
+  { id: 'hesitant', label: 'Hesitant speaker', hint: 'The other party is slow and unsure, with pauses: do not fill the gaps' },
   { id: 'mixed', label: 'Mixed', hint: 'Conditions change during the call' },
 ]
-const MIXED: Conditions[] = ['clear', 'fast', 'upset', 'noisy', 'hesitant']
-const condFor = (c: Conditions, i: number): Conditions => (c === 'mixed' ? MIXED[i % MIXED.length] : c)
+// Upset and hesitant describe the other party for the WHOLE call, so each person keeps one voice and one tone. Mixed only varies speed and line noise.
+const MIXED: Conditions[] = ['clear', 'fast', 'noisy']
+const condFor = (c: Conditions, i: number, back?: boolean): Conditions => (c === 'mixed' ? MIXED[i % MIXED.length] : (c === 'upset' || c === 'hesitant') && !back ? 'clear' : c)
 const moodOf = (c: Conditions): Mood => (c === 'upset' ? 'upset' : c === 'hesitant' ? 'hesitant' : 'calm')
 const callerId = (id: string) => '+44 7700 900' + String(Array.from(id).reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1000, 7)).padStart(3, '0')
 
@@ -83,12 +84,12 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   // Prepare every natural-voice line before the call starts, so each speaker keeps one voice throughout.
   useEffect(() => {
     if (!scenario) return
-    const t = setTimeout(() => void prepareVoices(scenario.segments.map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : 'requester' as const, mood: moodOf(condFor(conditions, i)) }))), 900)
+    const t = setTimeout(() => void prepareVoices(scenario.segments.map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : 'requester' as const, mood: moodOf(condFor(conditions, i, s.back)) }))), 900)
     return () => clearTimeout(t)
   }, [scenario, conditions])
   useEffect(() => {
     const nx = scenario?.segments[index + 1]
-    if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester', moodOf(condFor(conditions, index + 1)))
+    if (scenario && nx) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester', moodOf(condFor(conditions, index + 1, nx.back)))
   }, [index, scenario, conditions])
   // The call flows on its own: after each answer the next speaker is played automatically.
   useEffect(() => {
@@ -110,7 +111,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const markFirstInput = () => { if (delay.current === null) delay.current = Math.round((Date.now() - endedAt.current) / 100) / 10 }
 
-  const cur = condFor(conditions, index)
+  const cur = condFor(conditions, index, seg.back)
 
   // mode: 'first' plays the line; 'repeat' and 'slow' are the interpreter asking the speaker to repeat or slow down.
   const play = (mode: 'first' | 'repeat' | 'slow' = 'first') => {
