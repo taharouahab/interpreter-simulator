@@ -203,7 +203,7 @@ async function addVowels(text) {
       headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
       signal: AbortSignal.timeout(12000),
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: `Add full Arabic diacritics (tashkeel: fatha, damma, kasra, sukun, shadda, tanwin) to this spoken Modern Standard Arabic sentence so that a text-to-speech voice pronounces every word correctly, including names and medical, legal or technical terms. Do not change, add or remove any word or punctuation mark. Reply with the vowelled sentence only.\n\n${text}` }] }],
+        contents: [{ role: 'user', parts: [{ text: `Add full Arabic diacritics (tashkeel: fatha, damma, kasra, sukun, shadda, tanwin) to this spoken Modern Standard Arabic sentence so that a text-to-speech voice pronounces every word correctly, including names and medical, legal or technical terms. Do not put case-ending vowels or tanween on the last letter of words (speak it as in natural conversation, pausing form). Do not change, add or remove any word or punctuation mark. Reply with the vowelled sentence only.\n\n${text}` }] }],
         generationConfig: { temperature: 0 },
       }),
     })
@@ -231,7 +231,8 @@ async function speakText(body) {
   const LANG_NAME = { ar: 'Arabic, as a native Arab speaker would say it in a real phone conversation: correct vowels and pronunciation, expressive intonation that rises and falls with the meaning, never flat or monotone', fr: 'natural French', en: 'natural English' }
   const pace = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ', at a natural, unhurried pace'
   const lead = `Speak as ${PERSONA[who]} on a live phone call, in ${LANG_NAME[lang]}. Sound relaxed, human and conversational, with natural rhythm and small natural pauses, not like an announcer or a news reader${pace}`
-  const spoken = lang === 'ar' ? await addVowels(text) : text
+  // Spoken Arabic drops the final case/tanween marks ("shukran", not "shukran-an"); the voice stumbles on them, so they are removed before speaking.
+  const spoken = lang === 'ar' ? (await addVowels(text)).replace(/[\u064B\u064C\u064D](?=[\u0627\u0649]?[\u064B-\u0652]*(?:\s|[.,;:!?؟،؛…]|$))/g, '') : text
   let r
   for (let n = 0; n < TTS_MODELS.length; n++) {
     const model = TTS_MODELS[(ttsModelIdx + n) % TTS_MODELS.length]
