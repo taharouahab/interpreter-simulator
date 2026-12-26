@@ -22,6 +22,19 @@ const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
 const KEY = process.env.ANTHROPIC_API_KEY
 const GEMINI_KEY = process.env.GEMINI_API_KEY
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+const GEMINI_FALLBACK = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite'
+let activeModel = GEMINI_MODEL
+// Text calls go through here: if the chosen model name is refused (404/400), switch once to the fallback model so a wrong name never breaks the app.
+async function gfetch(init) {
+  const call = () => fetch(`${GEMINI_API}/v1beta/models/${activeModel}:generateContent`, init)
+  let r = await call()
+  if ((r.status === 404 || r.status === 400) && activeModel !== GEMINI_FALLBACK) {
+    console.error(`Gemini model ${activeModel} answered ${r.status}; switching to ${GEMINI_FALLBACK}`)
+    activeModel = GEMINI_FALLBACK
+    r = await call()
+  }
+  return r
+}
 const GEMINI_API = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com'
 const PROVIDER = GEMINI_KEY ? 'gemini' : KEY ? 'anthropic' : null
 const API = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com'
@@ -70,7 +83,7 @@ async function viaAnthropic(promptText) {
 }
 
 async function viaGemini(promptText) {
-  const r = await fetch(`${GEMINI_API}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+  const r = await gfetch({
     method: 'POST',
     headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -147,7 +160,7 @@ async function generate(body) {
 async function transcribe(body) {
   const data = String(body.audio ?? '')
   if (data.length < 200 || !/^[A-Za-z0-9+/=]+$/.test(data)) return { code: 400, body: { error: 'bad audio' } }
-  const r = await fetch(`${GEMINI_API}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+  const r = await gfetch({
     method: 'POST',
     headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -198,7 +211,7 @@ async function addVowels(text) {
   if (vowelCache.has(text)) return vowelCache.get(text)
   let out = text
   try {
-    const r = await fetch(`${GEMINI_API}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    const r = await gfetch({
       method: 'POST',
       headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
       signal: AbortSignal.timeout(12000),
@@ -409,7 +422,7 @@ function serveStatic(req, res) {
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON, arabicVoice: ARABIC_VOWELS ? 'vowels+no-tanween' : 'no-tanween' })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON, model: activeModel, arabicVoice: ARABIC_VOWELS ? 'vowels+no-tanween' : 'no-tanween' })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
   if (req.method === 'GET' && req.url === '/api/voices') return send(200, { keys: listVoices() })
   if (req.method === 'POST' && req.url === '/api/request-access') {
