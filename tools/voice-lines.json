@@ -1,0 +1,950 @@
+[
+{
+"key": "1e3911d5c3a716",
+"lang": "en",
+"who": "requester",
+"text": "Good morning. What brings you in today?"
+},
+{
+"key": "10b9f0cd5fe413",
+"lang": "fr",
+"who": "other",
+"text": "Bonjour docteur. J'ai une douleur dans la poitrine depuis deux jours, surtout quand je monte les escaliers."
+},
+{
+"key": "1fc7343962d034",
+"lang": "en",
+"who": "requester",
+"text": "Can you describe the pain? Is it sharp, or more of a pressure in the chest?"
+},
+{
+"key": "1c19be9b82d4e0",
+"lang": "fr",
+"who": "other",
+"text": "C'est plutôt une pression, comme si quelque chose m'écrasait la poitrine. Ce n'est pas une douleur vive."
+},
+{
+"key": "13795ea705e615",
+"lang": "en",
+"who": "requester",
+"text": "Does the pain spread to your arm or your jaw? Do you feel short of breath?"
+},
+{
+"key": "0983154ded3eed",
+"lang": "fr",
+"who": "other",
+"text": "Oui, la douleur descend dans le bras gauche, et j'ai parfois des vertiges."
+},
+{
+"key": "07902a9fd8baa0",
+"lang": "en",
+"who": "requester",
+"text": "I am going to take your blood pressure and arrange an ECG. Are you allergic to any medication?"
+},
+{
+"key": "13cfc6a0215641",
+"lang": "fr",
+"who": "other",
+"text": "D'accord, faites l'électrocardiogramme. Je n'ai pas d'allergie connue, mais je prends un médicament pour la tension."
+},
+{
+"key": "107567d2150fae",
+"lang": "en",
+"who": "requester",
+"text": "Thank you. The nurse will take you for the ECG now, and I will see you again with the results within the hour."
+},
+{
+"key": "0e475cd471cbeb",
+"lang": "fr",
+"who": "other",
+"text": "Merci, docteur, au prochain rendez-vous."
+},
+{
+"key": "173208657341a6",
+"lang": "en",
+"who": "requester",
+"text": "There's nothing else. Thank you, interpreter."
+},
+{
+"key": "02cb19790a9b13",
+"lang": "en",
+"who": "requester",
+"text": "Before we begin, I must remind you that you are not under arrest and you are free to leave at any time."
+},
+{
+"key": "15ba5b2280cbb6",
+"lang": "fr",
+"who": "other",
+"text": "Je comprends. Je suis d'accord pour répondre à vos questions."
+},
+{
+"key": "03182a111631dd",
+"lang": "en",
+"who": "requester",
+"text": "Please tell me in your own words what you saw on the evening of the fourteenth."
+},
+{
+"key": "0b46ebb8a811db",
+"lang": "fr",
+"who": "other",
+"text": "J'ai vu la voiture griller le feu rouge, puis elle a percuté une camionnette."
+},
+{
+"key": "039fc03f486509",
+"lang": "en",
+"who": "requester",
+"text": "Did you see the driver of the vehicle? Can you describe him and say whether he appeared to be under the influence of alcohol?"
+},
+{
+"key": "0a861754c3a143",
+"lang": "fr",
+"who": "other",
+"text": "Non, je n'ai pas bien vu le conducteur, il faisait nuit. Je ne sais pas s'il avait bu."
+},
+{
+"key": "1537bcf274d193",
+"lang": "en",
+"who": "requester",
+"text": "You may be called to give evidence in court. Do you understand that this statement will be read back to you and that you will be asked to sign it?"
+},
+{
+"key": "16296f6642f9c2",
+"lang": "fr",
+"who": "other",
+"text": "Oui, je comprends. Je suis prêt à signer ma déposition et à témoigner devant le tribunal."
+},
+{
+"key": "02842adb2ee0bb",
+"lang": "en",
+"who": "requester",
+"text": "Thank you for your cooperation. Please read the statement carefully, sign each page, and we will contact you if the court needs you."
+},
+{
+"key": "045036d4f35765",
+"lang": "fr",
+"who": "other",
+"text": "Merci, monsieur l'agent."
+},
+{
+"key": "1c6cf1319ba732",
+"lang": "en",
+"who": "requesterF",
+"text": "Welcome. Today we will complete your application for housing benefit."
+},
+{
+"key": "18299e312790d0",
+"lang": "fr",
+"who": "other",
+"text": "Merci. Je suis arrivé il y a un mois et je cherche un logement stable pour ma famille."
+},
+{
+"key": "18be269f97bb1b",
+"lang": "en",
+"who": "requesterF",
+"text": "I need to see proof of identity, your tenancy agreement and your last three payslips."
+},
+{
+"key": "1f58793142b598",
+"lang": "fr",
+"who": "other",
+"text": "J'ai mon passeport et mon contrat de location, mais je n'ai pas encore de fiches de paie."
+},
+{
+"key": "0c39d2ebb747e9",
+"lang": "en",
+"who": "requesterF",
+"text": "If your income changes, you must inform us within one month, otherwise the payments may be stopped."
+},
+{
+"key": "123e104ce62f90",
+"lang": "fr",
+"who": "other",
+"text": "J'ai compris. Je travaille à temps partiel, donc mes revenus peuvent changer d'un mois à l'autre."
+},
+{
+"key": "0b49540bd7ac32",
+"lang": "en",
+"who": "requesterF",
+"text": "That is everything for today. We will review your application and send you a decision by post within four weeks."
+},
+{
+"key": "12ba37a7930727",
+"lang": "fr",
+"who": "other",
+"text": "Merci beaucoup. Au prochain rendez-vous."
+},
+{
+"key": "162ebe5cb89fd6",
+"lang": "en",
+"who": "requesterF",
+"text": "There is nothing else. Thank you, interpreter."
+},
+{
+"key": "08ddbe687df3e7",
+"lang": "en",
+"who": "requester",
+"text": "Everyone must wear a hard hat, high-visibility clothing and safety boots at all times on site."
+},
+{
+"key": "1592dc6ee5d5f0",
+"lang": "fr",
+"who": "other",
+"text": "Compris. Où peut-on récupérer des chaussures de sécurité si on n'en a pas ?"
+},
+{
+"key": "0bc086c0bbff7b",
+"lang": "en",
+"who": "requester",
+"text": "Anyone working at height must use a harness clipped to an approved anchor point. No exceptions."
+},
+{
+"key": "1dd4d5095ae1cc",
+"lang": "fr",
+"who": "other",
+"text": "Est-ce que le harnais est fourni par l'entreprise, et qui vérifie le point d'ancrage ?"
+},
+{
+"key": "09c16ae7e2d1f6",
+"lang": "en",
+"who": "requester",
+"text": "If you see a hazard, stop work immediately and report it. A near miss must be logged before the end of the shift."
+},
+{
+"key": "091ba8ca9d9317",
+"lang": "fr",
+"who": "other",
+"text": "Et si je vois un danger mais que mon chef n'est pas là, à qui dois-je le signaler ?"
+},
+{
+"key": "19c599241e5262",
+"lang": "en",
+"who": "requester",
+"text": "In case of fire, raise the alarm, use the nearest emergency exit and go to the assembly point. Do not use the lifts."
+},
+{
+"key": "064fd9842b6c2a",
+"lang": "fr",
+"who": "other",
+"text": "Où se trouve le point de rassemblement ? Je suis nouveau sur le chantier."
+},
+{
+"key": "1abecc57f4a093",
+"lang": "en",
+"who": "requester",
+"text": "Any questions? If not, please sign the attendance sheet and put on your equipment before you go to your work area."
+},
+{
+"key": "1da322e9986138",
+"lang": "fr",
+"who": "other",
+"text": "Merci, chef."
+},
+{
+"key": "08179d54409abf",
+"lang": "en",
+"who": "requester",
+"text": "The operation went well. The stitches will dissolve by themselves, so you do not need to have them removed."
+},
+{
+"key": "1253d9d00ebb40",
+"lang": "fr",
+"who": "other",
+"text": "Merci, docteur. Est-ce que je pourrai reprendre le travail rapidement ?"
+},
+{
+"key": "10608c8e3d4428",
+"lang": "en",
+"who": "requester",
+"text": "Keep the wound clean and dry for forty-eight hours, and do not lift anything heavier than five kilograms for six weeks."
+},
+{
+"key": "0d4af5d0d2c6a2",
+"lang": "fr",
+"who": "other",
+"text": "Je travaille dans un entrepôt, je soulève souvent des cartons lourds. Combien de temps dois-je attendre ?"
+},
+{
+"key": "18e2ad4d2bb601",
+"lang": "en",
+"who": "requester",
+"text": "Take one tablet of paracetamol every six hours if you are in pain, but stop and call us immediately if you develop a fever above thirty-eight degrees or if the wound becomes red or swollen."
+},
+{
+"key": "0e73723d117299",
+"lang": "fr",
+"who": "other",
+"text": "J'ai très mal le soir. Puis-je prendre du paracétamol avec mon traitement contre l'hypertension ?"
+},
+{
+"key": "08443844c52d85",
+"lang": "en",
+"who": "requester",
+"text": "You can shower after two days, but no baths or swimming until your follow-up appointment, which is booked for the fourteenth of January."
+},
+{
+"key": "0a60d4f9c4c837",
+"lang": "fr",
+"who": "other",
+"text": "D'accord, le quatorze janvier. Et si j'ai une question avant, puis-je vous appeler ?"
+},
+{
+"key": "032f5f4ad4f302",
+"lang": "en",
+"who": "requester",
+"text": "Take care, and rest as much as you can. If you are worried about anything, call the ward at any time."
+},
+{
+"key": "0d677b7f3dfd0a",
+"lang": "fr",
+"who": "other",
+"text": "Merci, docteur."
+},
+{
+"key": "061b07ded1fdb7",
+"lang": "en",
+"who": "requester",
+"text": "Good afternoon. I will take your report about the stolen bag. First, can I have your full name and date of birth?"
+},
+{
+"key": "0995e014a0763a",
+"lang": "fr",
+"who": "other",
+"text": "Je m'appelle Karim Benali, né le douze mars mille neuf cent quatre-vingt-cinq."
+},
+{
+"key": "06846f10d460e4",
+"lang": "en",
+"who": "requester",
+"text": "Where and when did you last see the bag, and what was inside it?"
+},
+{
+"key": "12c4ba5d7cfe1f",
+"lang": "fr",
+"who": "other",
+"text": "Je l'ai vu pour la dernière fois dans le bus numéro douze, vers huit heures du matin. Je l'avais posé à côté de moi."
+},
+{
+"key": "0c58311db789d3",
+"lang": "en",
+"who": "requester",
+"text": "Was anything valuable in the bag, such as a phone, a wallet or bank cards? If so, please contact your bank immediately to block them."
+},
+{
+"key": "02b814152c1332",
+"lang": "fr",
+"who": "other",
+"text": "Il y avait mon téléphone, mon portefeuille et ma carte bancaire. J'ai déjà appelé ma banque."
+},
+{
+"key": "02edff4a4448ac",
+"lang": "en",
+"who": "requester",
+"text": "I will give you a reference number. Keep it safe, because you will need it for your insurance claim."
+},
+{
+"key": "1558de0ac7c0a8",
+"lang": "fr",
+"who": "other",
+"text": "Merci. Je garde le numéro de référence pour mon assurance."
+},
+{
+"key": "1876000ad32603",
+"lang": "en",
+"who": "requester",
+"text": "That is all I need for now. We will contact you if we recover your bag, and you can call this number for any update."
+},
+{
+"key": "0fb638f41d1de1",
+"lang": "en",
+"who": "requesterF",
+"text": "Thank you for coming. To enrol your daughter, we need her birth certificate, proof of address and her vaccination record."
+},
+{
+"key": "119e0d5b8c4264",
+"lang": "fr",
+"who": "other",
+"text": "Voici son acte de naissance. Pour le carnet de vaccination, je dois le demander à mon médecin."
+},
+{
+"key": "1522f6247c24d4",
+"lang": "en",
+"who": "requesterF",
+"text": "She will start next Monday, and classes begin at eight thirty. Parents must inform the school before nine if a child is absent."
+},
+{
+"key": "16c4179014c087",
+"lang": "fr",
+"who": "other",
+"text": "Très bien, elle commencera lundi. Je préviendrai l'école avant neuf heures si elle est absente."
+},
+{
+"key": "1c1b0e7b1250b9",
+"lang": "en",
+"who": "requesterF",
+"text": "Your daughter will be assessed in her first week, and if she needs extra support with the language, the school will arrange additional lessons free of charge."
+},
+{
+"key": "1e562865740137",
+"lang": "fr",
+"who": "other",
+"text": "Elle parle très peu anglais. Est-ce que les cours supplémentaires sont vraiment gratuits ?"
+},
+{
+"key": "11622edfa9c4b3",
+"lang": "en",
+"who": "requesterF",
+"text": "Yes, the extra lessons are completely free of charge. There is also a parents' meeting on the first Thursday of every month."
+},
+{
+"key": "12af92b53a3a8c",
+"lang": "fr",
+"who": "other",
+"text": "Je viendrai à la réunion de parents. Quand recevrons-nous le bulletin scolaire ?"
+},
+{
+"key": "18bc356e205edb",
+"lang": "en",
+"who": "requesterF",
+"text": "You will receive the school report at the end of each term. Welcome to the school. Here is your daughter's timetable, and the office is open every day if you have any questions."
+},
+{
+"key": "1ab2a72eca6fcd",
+"lang": "fr",
+"who": "other",
+"text": "Merci beaucoup."
+},
+{
+"key": "0f1a1e0570c52f",
+"lang": "en",
+"who": "requesterF",
+"text": "If you spill a chemical, do not try to clean it up on your own. Warn the people around you and keep them away from the area."
+},
+{
+"key": "169035cd226e61",
+"lang": "fr",
+"who": "other",
+"text": "Et si j'ai du produit sur la peau ou dans les yeux, que dois-je faire ?"
+},
+{
+"key": "03235e85220ea2",
+"lang": "en",
+"who": "requesterF",
+"text": "Check the safety data sheet to identify the substance, and put on gloves, goggles and a respirator before approaching."
+},
+{
+"key": "0d41a164c014ea",
+"lang": "fr",
+"who": "other",
+"text": "Où peut-on trouver la fiche de données de sécurité ? Et qui fournit les lunettes de protection ?"
+},
+{
+"key": "034bb3c94b647e",
+"lang": "en",
+"who": "requesterF",
+"text": "Contain the spill with absorbent pads, never with water, and place the used pads in the labelled hazardous waste bin."
+},
+{
+"key": "0bba209be1d1ee",
+"lang": "fr",
+"who": "other",
+"text": "Où se trouve la poubelle pour les déchets dangereux ?"
+},
+{
+"key": "1516144d1cbf64",
+"lang": "en",
+"who": "requesterF",
+"text": "Once the area is safe, report the incident to your supervisor and complete an incident form before the end of your shift."
+},
+{
+"key": "15797cf6bc2f8b",
+"lang": "fr",
+"who": "other",
+"text": "Et si mon superviseur n'est pas là, à qui dois-je remettre le formulaire d'incident ?"
+},
+{
+"key": "080a73dc2bc545",
+"lang": "en",
+"who": "requesterF",
+"text": "Good. Remember: never work alone with chemicals, and report every spill, however small. Thank you for your attention."
+},
+{
+"key": "1273ed830dff33",
+"lang": "fr",
+"who": "other",
+"text": "Merci, j'ai compris."
+},
+{
+"key": "009ccf58ebd39e",
+"lang": "ar",
+"who": "other",
+"text": "صباح الخير يا دكتور. أشعر بألم في صدري منذ يومين، خاصة عندما أصعد الدرج."
+},
+{
+"key": "1dcd23de6a4f11",
+"lang": "ar",
+"who": "other",
+"text": "إنه أشبه بضغط، وكأن شيئاً يعصر صدري. ليس ألماً حاداً."
+},
+{
+"key": "0c174efd3ca912",
+"lang": "ar",
+"who": "other",
+"text": "نعم، الألم ينزل إلى ذراعي اليسرى، وأشعر أحياناً بدوار."
+},
+{
+"key": "1a8d2bf5f17162",
+"lang": "ar",
+"who": "other",
+"text": "حسناً، يمكنكم إجراء تخطيط القلب. ليست لدي حساسية معروفة، لكنني أتناول دواءً لضغط الدم."
+},
+{
+"key": "0d7594934bf77a",
+"lang": "ar",
+"who": "other",
+"text": "شكراً يا دكتور، إلى اللقاء في الموعد القادم."
+},
+{
+"key": "086636826969dd",
+"lang": "ar",
+"who": "other",
+"text": "فهمت. أوافق على الإجابة عن أسئلتكم."
+},
+{
+"key": "00c7c2588c5906",
+"lang": "ar",
+"who": "other",
+"text": "رأيت السيارة تتجاوز الإشارة الحمراء، ثم اصطدمت بشاحنة صغيرة."
+},
+{
+"key": "083b21eb242c8b",
+"lang": "ar",
+"who": "other",
+"text": "لا، لم أرَ السائق بوضوح، فقد كان الجو مظلماً. لا أعرف إن كان قد تناول الكحول."
+},
+{
+"key": "0d0de8b03e469a",
+"lang": "ar",
+"who": "other",
+"text": "نعم، فهمت. أنا مستعد للتوقيع على إفادتي وللإدلاء بشهادتي أمام المحكمة."
+},
+{
+"key": "06448c7cf73276",
+"lang": "ar",
+"who": "other",
+"text": "شكراً لك يا حضرة الضابط."
+},
+{
+"key": "1f2dc6b09f65d5",
+"lang": "ar",
+"who": "other",
+"text": "شكراً. وصلت قبل شهر وأبحث عن سكن مستقر لعائلتي."
+},
+{
+"key": "07c75038d658f5",
+"lang": "ar",
+"who": "other",
+"text": "معي جواز سفري وعقد الإيجار، لكن ليس لدي كشوف راتب بعد."
+},
+{
+"key": "0e1701048ff2a1",
+"lang": "ar",
+"who": "other",
+"text": "فهمت. أعمل بدوام جزئي، لذلك قد يتغير دخلي من شهر إلى آخر."
+},
+{
+"key": "1422d5b33d87fa",
+"lang": "ar",
+"who": "other",
+"text": "شكراً جزيلاً. إلى اللقاء في الموعد القادم."
+},
+{
+"key": "01c4d4c9cf6620",
+"lang": "ar",
+"who": "other",
+"text": "مفهوم. من أين يمكننا الحصول على أحذية السلامة إن لم تكن لدينا؟"
+},
+{
+"key": "19806cc664992f",
+"lang": "ar",
+"who": "other",
+"text": "هل توفر الشركة حزام الأمان، ومن يفحص نقطة التثبيت؟"
+},
+{
+"key": "1e2a518380a599",
+"lang": "ar",
+"who": "other",
+"text": "وإذا رأيت خطراً ولم يكن مسؤولي موجوداً، فمن أبلّغ؟"
+},
+{
+"key": "1b7c7fe3b0a0a6",
+"lang": "ar",
+"who": "other",
+"text": "أين نقطة التجمع؟ أنا جديد في الموقع."
+},
+{
+"key": "1bc1e341724347",
+"lang": "ar",
+"who": "other",
+"text": "شكراً، حضرة المشرف."
+},
+{
+"key": "007675c7343668",
+"lang": "ar",
+"who": "other",
+"text": "شكراً يا دكتور. هل سأتمكن من العودة إلى العمل بسرعة؟"
+},
+{
+"key": "1f3c65e93b0064",
+"lang": "ar",
+"who": "other",
+"text": "أعمل في مستودع وغالباً ما أرفع صناديق ثقيلة. كم من الوقت يجب أن أنتظر؟"
+},
+{
+"key": "1cf218a8d0a041",
+"lang": "ar",
+"who": "other",
+"text": "أشعر بألم شديد في المساء. هل يمكنني تناول الباراسيتامول مع علاجي لارتفاع ضغط الدم؟"
+},
+{
+"key": "0e3e041e2b8db4",
+"lang": "ar",
+"who": "other",
+"text": "حسناً، الرابع عشر من يناير. وإذا كان لدي سؤال قبل ذلك، هل يمكنني الاتصال بكم؟"
+},
+{
+"key": "14f4cf9366d51f",
+"lang": "ar",
+"who": "other",
+"text": "شكراً يا دكتور."
+},
+{
+"key": "0474a30c510b82",
+"lang": "ar",
+"who": "other",
+"text": "اسمي كريم بن علي، ولدت في الثاني عشر من مارس عام ألف وتسعمئة وخمسة وثمانين."
+},
+{
+"key": "1ef047a1ce1a79",
+"lang": "ar",
+"who": "other",
+"text": "رأيتها آخر مرة في الحافلة رقم اثني عشر، حوالي الساعة الثامنة صباحاً. كنت قد وضعتها بجانبي."
+},
+{
+"key": "050add6704d7b3",
+"lang": "ar",
+"who": "other",
+"text": "كان فيها هاتفي ومحفظتي وبطاقتي المصرفية. لقد اتصلت ببنكي بالفعل."
+},
+{
+"key": "1c26a2d17aef5e",
+"lang": "ar",
+"who": "other",
+"text": "شكراً. سأحتفظ بالرقم المرجعي للتأمين."
+},
+{
+"key": "10cf9b47ffa340",
+"lang": "ar",
+"who": "other",
+"text": "هذه شهادة ميلادها. أما دفتر التطعيم يجب أن أطلبه من طبيبي."
+},
+{
+"key": "0599fd461bb894",
+"lang": "ar",
+"who": "other",
+"text": "حسناً، ستبدأ يوم الاثنين. سأُبلغ المدرسة قبل الساعة التاسعة إذا تغيبت."
+},
+{
+"key": "0fb489817d3c07",
+"lang": "ar",
+"who": "other",
+"text": "إنها تتكلم القليل جداً من الإنجليزية. هل الدروس الإضافية مجانية فعلاً؟"
+},
+{
+"key": "01b368c2b07c11",
+"lang": "ar",
+"who": "other",
+"text": "سأحضر اجتماع أولياء الأمور. متى سنستلم التقرير المدرسي؟"
+},
+{
+"key": "013e6451e10348",
+"lang": "ar",
+"who": "other",
+"text": "شكراً جزيلاً."
+},
+{
+"key": "06c3cd53761c88",
+"lang": "ar",
+"who": "other",
+"text": "وإذا لامس المنتج جلدي أو دخل في عينيّ، ماذا أفعل؟"
+},
+{
+"key": "07b5edd6ddf598",
+"lang": "ar",
+"who": "other",
+"text": "أين نجد صحيفة بيانات السلامة؟ ومن يوفر نظارات الحماية؟"
+},
+{
+"key": "0563f2193fbb7b",
+"lang": "ar",
+"who": "other",
+"text": "أين حاوية النفايات الخطرة؟"
+},
+{
+"key": "065a993312081f",
+"lang": "ar",
+"who": "other",
+"text": "وإذا لم يكن مشرفي موجوداً، لمن أسلّم نموذج الحادث؟"
+},
+{
+"key": "146a51407bf12a",
+"lang": "ar",
+"who": "other",
+"text": "شكراً، فهمت."
+},
+{
+"key": "179dc2c32546b4",
+"lang": "fr",
+"who": "requester",
+"text": "Bonjour. Qu'est-ce qui vous amène aujourd'hui ?"
+},
+{
+"key": "0184c251080688",
+"lang": "fr",
+"who": "requester",
+"text": "Pouvez-vous décrire la douleur ? Est-elle aiguë, ou plutôt une pression dans la poitrine ?"
+},
+{
+"key": "0bb34e4b9d6da8",
+"lang": "fr",
+"who": "requester",
+"text": "La douleur irradie-t-elle vers le bras ou la mâchoire ? Avez-vous le souffle court ?"
+},
+{
+"key": "1735b32f206d82",
+"lang": "fr",
+"who": "requester",
+"text": "Je vais prendre votre tension et faire réaliser un électrocardiogramme. Êtes-vous allergique à certains médicaments ?"
+},
+{
+"key": "05013810433253",
+"lang": "fr",
+"who": "requester",
+"text": "Merci. L'infirmière va maintenant vous emmener faire l'électrocardiogramme, et je vous reverrai avec les résultats dans l'heure."
+},
+{
+"key": "0895b8e472167b",
+"lang": "fr",
+"who": "requester",
+"text": "Non, c'est tout. Merci, interprète."
+},
+{
+"key": "0ba444806ceb3c",
+"lang": "fr",
+"who": "requester",
+"text": "Avant de commencer, je dois vous rappeler que vous n'êtes pas en état d'arrestation et que vous êtes libre de partir à tout moment."
+},
+{
+"key": "07c9a18fc10f0d",
+"lang": "fr",
+"who": "requester",
+"text": "Veuillez me raconter avec vos propres mots ce que vous avez vu le soir du quatorze."
+},
+{
+"key": "0d4c53a65280dd",
+"lang": "fr",
+"who": "requester",
+"text": "Avez-vous vu le conducteur du véhicule ? Pouvez-vous le décrire et dire s'il semblait être sous l'emprise de l'alcool ?"
+},
+{
+"key": "1aae05a91784a4",
+"lang": "fr",
+"who": "requester",
+"text": "Vous pourriez être appelé à témoigner devant le tribunal. Comprenez-vous que cette déclaration vous sera relue et qu'il vous sera demandé de la signer ?"
+},
+{
+"key": "0c9769760ac1a6",
+"lang": "fr",
+"who": "requester",
+"text": "Merci de votre coopération. Veuillez lire la déposition attentivement, signer chaque page, et nous vous contacterons si le tribunal a besoin de vous."
+},
+{
+"key": "1557f3ac22cade",
+"lang": "fr",
+"who": "requesterF",
+"text": "Bienvenue. Aujourd'hui, nous allons remplir votre demande d'aide au logement."
+},
+{
+"key": "0f209268bd1067",
+"lang": "fr",
+"who": "requesterF",
+"text": "J'ai besoin de voir une pièce d'identité, votre contrat de location et vos trois dernières fiches de paie."
+},
+{
+"key": "1225bc70d9efe8",
+"lang": "fr",
+"who": "requesterF",
+"text": "Si vos revenus changent, vous devez nous en informer dans un délai d'un mois, sinon les versements pourraient être suspendus."
+},
+{
+"key": "155a538bb7df55",
+"lang": "fr",
+"who": "requesterF",
+"text": "C'est tout pour aujourd'hui. Nous examinerons votre demande et vous enverrons une décision par courrier dans un délai de quatre semaines."
+},
+{
+"key": "1cde747086c81f",
+"lang": "fr",
+"who": "requesterF",
+"text": "Non, c'est tout. Merci beaucoup, interprète."
+},
+{
+"key": "13271d9f3890a8",
+"lang": "fr",
+"who": "requester",
+"text": "Tout le monde doit porter un casque, des vêtements haute visibilité et des chaussures de sécurité à tout moment sur le chantier."
+},
+{
+"key": "129ec806f94edd",
+"lang": "fr",
+"who": "requester",
+"text": "Toute personne travaillant en hauteur doit utiliser un harnais fixé à un point d'ancrage homologué. Aucune exception."
+},
+{
+"key": "133aa54ecf7d60",
+"lang": "fr",
+"who": "requester",
+"text": "Si vous repérez un danger, arrêtez immédiatement le travail et signalez-le. Tout presqu'accident doit être consigné avant la fin du poste."
+},
+{
+"key": "062f933577ca9c",
+"lang": "fr",
+"who": "requester",
+"text": "En cas d'incendie, déclenchez l'alarme, utilisez la sortie de secours la plus proche et rendez-vous au point de rassemblement. N'utilisez pas les ascenseurs."
+},
+{
+"key": "186e8002cf4c9c",
+"lang": "fr",
+"who": "requester",
+"text": "Des questions ? Sinon, veuillez signer la feuille de présence et mettre votre équipement avant de vous rendre à votre zone de travail."
+},
+{
+"key": "0e72e6febe6a8e",
+"lang": "fr",
+"who": "requester",
+"text": "L'opération s'est bien passée. Les points de suture se résorberont d'eux-mêmes, vous n'aurez donc pas besoin de les faire retirer."
+},
+{
+"key": "02374fb3c110bc",
+"lang": "fr",
+"who": "requester",
+"text": "Gardez la plaie propre et sèche pendant quarante-huit heures, et ne soulevez aucune charge de plus de cinq kilos pendant six semaines."
+},
+{
+"key": "02be3b3b78e5ec",
+"lang": "fr",
+"who": "requester",
+"text": "Prenez un comprimé de paracétamol toutes les six heures en cas de douleur, mais arrêtez et appelez-nous immédiatement si vous avez une fièvre supérieure à trente-huit degrés ou si la plaie devient rouge ou gonflée."
+},
+{
+"key": "065b6485ec6773",
+"lang": "fr",
+"who": "requester",
+"text": "Vous pourrez prendre une douche après deux jours, mais pas de bain ni de piscine avant votre rendez-vous de contrôle, fixé au quatorze janvier."
+},
+{
+"key": "016205bd4b0bc9",
+"lang": "fr",
+"who": "requester",
+"text": "Prenez soin de vous et reposez-vous autant que possible. Si quelque chose vous inquiète, appelez le service à tout moment."
+},
+{
+"key": "1b3a956fc765bc",
+"lang": "fr",
+"who": "requester",
+"text": "Bonjour. Je vais enregistrer votre déclaration concernant le sac volé. Tout d'abord, puis-je avoir votre nom complet et votre date de naissance ?"
+},
+{
+"key": "17cd7303d789e0",
+"lang": "fr",
+"who": "requester",
+"text": "Où et quand avez-vous vu votre sac pour la dernière fois, et que contenait-il ?"
+},
+{
+"key": "02533a6a3c27b4",
+"lang": "fr",
+"who": "requester",
+"text": "Y avait-il des objets de valeur dans le sac, comme un téléphone, un portefeuille ou des cartes bancaires ? Si oui, veuillez contacter immédiatement votre banque pour les bloquer."
+},
+{
+"key": "00faa560f02f2b",
+"lang": "fr",
+"who": "requester",
+"text": "Je vais vous donner un numéro de référence. Conservez-le précieusement, car vous en aurez besoin pour votre demande d'indemnisation auprès de l'assurance."
+},
+{
+"key": "0d6a924d0ef93d",
+"lang": "fr",
+"who": "requester",
+"text": "C'est tout ce dont j'ai besoin pour le moment. Nous vous contacterons si nous retrouvons votre sac, et vous pouvez appeler ce numéro pour toute information."
+},
+{
+"key": "0d4863ffb84eef",
+"lang": "fr",
+"who": "requesterF",
+"text": "Merci de votre présence. Pour inscrire votre fille, nous avons besoin de son acte de naissance, d'un justificatif de domicile et de son carnet de vaccination."
+},
+{
+"key": "0e7ba5f004c8f1",
+"lang": "fr",
+"who": "requesterF",
+"text": "Elle commencera lundi prochain, et les cours débutent à huit heures trente. Les parents doivent prévenir l'école avant neuf heures si un enfant est absent."
+},
+{
+"key": "042b04727b910b",
+"lang": "fr",
+"who": "requesterF",
+"text": "Votre fille sera évaluée durant sa première semaine, et si elle a besoin d'un soutien supplémentaire en langue, l'école organisera des cours supplémentaires gratuits."
+},
+{
+"key": "070e8ef0c37a04",
+"lang": "fr",
+"who": "requesterF",
+"text": "Oui, ces cours supplémentaires sont entièrement gratuits. Une réunion de parents a également lieu le premier jeudi de chaque mois."
+},
+{
+"key": "1db052ca427b14",
+"lang": "fr",
+"who": "requesterF",
+"text": "Vous recevrez le bulletin scolaire à la fin de chaque trimestre. Bienvenue à l'école. Voici l'emploi du temps de votre fille, et le secrétariat est ouvert tous les jours si vous avez des questions."
+},
+{
+"key": "057cb90946342f",
+"lang": "fr",
+"who": "requesterF",
+"text": "Si vous renversez un produit chimique, n'essayez pas de le nettoyer seul. Prévenez les personnes autour de vous et éloignez-les de la zone."
+},
+{
+"key": "1bbaa0f34e07b1",
+"lang": "fr",
+"who": "requesterF",
+"text": "Consultez la fiche de données de sécurité pour identifier la substance, et mettez des gants, des lunettes de protection et un respirateur avant de vous approcher."
+},
+{
+"key": "1eb4ea8b31b101",
+"lang": "fr",
+"who": "requesterF",
+"text": "Contenez le déversement avec des tampons absorbants, jamais avec de l'eau, et placez les tampons usagés dans le bac à déchets dangereux étiqueté."
+},
+{
+"key": "095b88f71a1ee6",
+"lang": "fr",
+"who": "requesterF",
+"text": "Une fois la zone sécurisée, signalez l'incident à votre responsable et remplissez un formulaire d'incident avant la fin de votre poste."
+},
+{
+"key": "1f258346928556",
+"lang": "fr",
+"who": "requesterF",
+"text": "Bien. N'oubliez pas : ne travaillez jamais seuls avec des produits chimiques et signalez tout déversement, même minime. Merci de votre attention."
+}
+]

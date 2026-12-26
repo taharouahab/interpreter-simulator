@@ -35,6 +35,8 @@ const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
 // Upset and hesitant describe the other party for the WHOLE call, so each person keeps one voice and one tone. Mixed only varies speed and line noise.
 // What the requester says when asked whether there is anything else, in the requester's own language.
 const REPLIES: Record<string, string> = { en: "There's nothing else. Thank you, interpreter.", fr: "Non, c'est tout. Merci, interprète." }
+// A woman's closing line is worded slightly differently so that her recording (a different voice) never shares a file with the man's.
+const REPLIES_F: Record<string, string> = { en: "There is nothing else. Thank you, interpreter.", fr: "Non, c'est tout. Merci beaucoup, interprète." }
 const MIXED: Conditions[] = ['clear', 'fast', 'noisy']
 const condFor = (c: Conditions, i: number, back?: boolean): Conditions => (c === 'mixed' ? MIXED[i % MIXED.length] : (c === 'upset' || c === 'hesitant') && !back ? 'clear' : c)
 const moodOf = (c: Conditions): Mood => (c === 'upset' ? 'upset' : c === 'hesitant' ? 'hesitant' : 'calm')
@@ -60,7 +62,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [conditions, setConditions] = useState<Conditions>('clear')
   const [voiceMsg, setVoiceMsg] = useState('')
   const reqWho = scenario ? requesterWho(scenario.id) : 'requester'
-  const REQUESTER_REPLY = REPLIES[scenario?.sourceLang.slice(0, 2) ?? 'en'] ?? REPLIES.en
+  const REQUESTER_REPLY = (reqWho === 'requesterF' ? REPLIES_F : REPLIES)[scenario?.sourceLang.slice(0, 2) ?? 'en'] ?? REPLIES.en
   const replyLang = scenario?.sourceLang ?? 'en-GB'
   const [recKeys, setRecKeys] = useState<Set<string>>(new Set())
   useEffect(() => { void loadRecordings().then(setRecKeys) }, [])
@@ -68,7 +70,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const rec = (() => {
     const need = { requester: [lineKey(replyLang, REQUESTER_REPLY)], other: [] as string[] }
     for (const s of scenario?.segments ?? []) (s.back ? need.other : need.requester).push(lineKey(s.back ? scenario!.targetLang : scenario!.sourceLang, s.text))
-    return { requester: scenario !== undefined && need.requester.every((k) => recKeys.has(k)), other: scenario !== undefined && need.other.length > 0 && need.other.every((k) => recKeys.has(k)) }
+    return { requester: scenario !== undefined && need.requester.every((k) => recKeys.has(k)), other: scenario !== undefined && conditions !== 'upset' && conditions !== 'hesitant' && need.other.length > 0 && need.other.every((k) => recKeys.has(k)) }
   })()
   const [elapsed, setElapsed] = useState(0)
   const callStart = useRef(0)
