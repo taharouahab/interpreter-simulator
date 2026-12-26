@@ -37,12 +37,13 @@ export default function RequestAccess({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
-            <p className="muted">Full access includes unlimited practice scoring, the natural Arabic voice, creating your own scenarios and syncing across devices.</p>
+            <p className="muted">Full access includes a much larger daily allowance of practice scoring, the natural Arabic voice, creating your own scenarios and syncing across devices.</p>
             <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} /></label>
             <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={120} /></label>
             <label>I am a<select value={role} onChange={(e) => setRole(e.target.value)}>{roles.map((r) => <option key={r}>{r}</option>)}</select></label>
             <label>Message (optional)<textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={600} placeholder="Language pairs, domains, how you would use it" /></label>
             <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(e) => setTrap(e.target.value)} />
+            <p className="muted-note">Your details are used only to reply to your request. Please do not include any confidential information.</p>
             {error && <div className="err">{error}</div>}
             <div className="actions">
               <button className="ghost-button" onClick={onClose}>Cancel</button>

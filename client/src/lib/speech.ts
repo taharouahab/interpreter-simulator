@@ -1,9 +1,10 @@
+import { chosenVoice } from './voicePrefs'
 import { authHeaders } from './auth'
 
 export const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
 
-/** Who is talking: the requester (doctor, officer...) is a man; the other party has a different voice. 'otherF' is a woman. */
-export type Who = 'requester' | 'other' | 'otherF'
+/** Who is talking: the requester (doctor, officer...) and the other party each have a fixed voice; 'F' marks a woman. */
+export type Who = 'requester' | 'requesterF' | 'other' | 'otherF'
 /** How a speaker sounds on a harder call. */
 export type Mood = 'calm' | 'upset' | 'hesitant'
 
@@ -34,12 +35,13 @@ function pickVoice(lang: string, who: Who): Pick {
   const men = all.filter((v) => MALE.test(v.name) && !FEMALE.test(v.name))
   const female = all.filter((v) => FEMALE.test(v.name))
   let v: SpeechSynthesisVoice | null
-  if (who === 'otherF') v = female[0] ?? null
+  if (who === 'otherF') v = female[1] ?? female[0] ?? null
+  else if (who === 'requesterF') v = female[0] ?? null
   else if (who === 'requester') v = men[0] ?? null
   else v = men[1] ?? men[0] ?? null
   // Same voice for two speakers, or no way to tell the genders apart: separate them by pitch.
   const shared = who === 'other' && !!v && v === (men[0] ?? null)
-  const pitch = who === 'requester' ? (v ? 0.88 : 0.8) : who === 'otherF' ? (v ? 1.1 : 1.25) : (shared ? 1.15 : v ? 1 : 1.12)
+  const pitch = who === 'requester' ? (v ? 0.88 : 0.8) : who === 'otherF' || who === 'requesterF' ? (v ? 1.05 : 1.25) : (shared ? 1.15 : v ? 1 : 1.12)
   const out = { v, pitch }
   picks.set(key, out)
   return out
@@ -105,8 +107,9 @@ export function lacksVoice(lang: string): boolean {
 const clips = new Map<string, Promise<string | null>>()
 let betterOff = false
 
-function fetchClip(text: string, lang: string, who: Who, mood: Mood = 'calm'): Promise<string | null> {
-  const key = lang.slice(0, 2) + '|' + who + '|' + mood + '|' + text
+function fetchClip(text: string, lang: string, who: Who, mood: Mood = 'calm', voiceName?: string): Promise<string | null> {
+  const voice = voiceName ?? chosenVoice(who)
+  const key = lang.slice(0, 2) + '|' + who + '|' + (voice ?? '') + '|' + mood + '|' + text
   const hit = clips.get(key)
   if (hit) return hit
   const p = (async () => {
@@ -115,7 +118,7 @@ function fetchClip(text: string, lang: string, who: Who, mood: Mood = 'calm'): P
       try {
         const res = await fetch('/api/speak', {
           method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-          body: JSON.stringify({ text, lang, who, mood }), signal: AbortSignal.timeout(20000),
+          body: JSON.stringify({ text, lang, who, mood, voice }), signal: AbortSignal.timeout(20000),
         })
         if (res.status === 401) { betterOff = true; lastIssue = 'password needed: tap Unlock AI or Try the demo'; return null }
         if (res.status === 503 || res.status === 404) { betterOff = true; lastIssue = 'voice is not set up on the server'; return null }
@@ -208,4 +211,18 @@ export function speakNice(text: string, lang: string, onEnd: () => void, rate = 
     audio.play().catch(() => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate, who, mood) })
   })
   return () => { stopped = true; audio?.pause(); fallback?.() }
+}
+
+/** Voices page: play a short sample in a chosen voice. Reports why it failed when it does. */
+export async function auditionVoice(voice: string, who: Who, lang: string, text: string): Promise<{ ok: boolean; reason?: string }> {
+  lastIssue = ''
+  const src = await fetchClip(text, lang, who, 'calm', voice)
+  if (!src) return { ok: false, reason: lastIssue || 'the natural voice could not be loaded' }
+  await new Promise<void>((resolve) => {
+    const a = new Audio(src)
+    a.onended = () => resolve()
+    a.onerror = () => resolve()
+    a.play().catch(() => resolve())
+  })
+  return { ok: true }
 }

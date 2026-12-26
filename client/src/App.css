@@ -131,3 +131,12 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 .delta.down{color:#b3261e}
 .term-list .term.ok{background:rgba(19,127,120,.12);color:#0f6660}
 .term-list .term.miss{background:rgba(179,38,30,.1);color:#9a1f18}
+
+.legal h3{margin:18px 0 6px;font-size:15px}
+.legal ul{padding-left:20px;line-height:1.55}
+.legal p{line-height:1.6}
+.legal-links{margin-top:8px;display:flex;gap:14px;justify-content:center}
+.legal-links button{background:none;border:0;padding:4px 2px;color:inherit;font:inherit;font-size:12px;letter-spacing:.04em;text-decoration:underline;cursor:pointer;opacity:.8}
+
+.voice-role select{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border:1px solid #c9d3da;border-radius:8px;font:inherit;font-size:15px;background:#fff;color:inherit}
+.voice-role h3{margin:0 0 4px;font-size:15px}

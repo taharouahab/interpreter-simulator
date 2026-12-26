@@ -6,6 +6,7 @@ import { clearTakes } from '../lib/takes'
 import { canListen, canSpeak, lacksVoice, listen, prepareVoices, speakNice, voiceNote, warmVoice } from '../lib/speech'
 import type { Mood } from '../lib/speech'
 import { clipUrl, lineKey, loadRecordings } from '../lib/recorded'
+import { requesterWho } from '../data/speakers'
 import { askExample, checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
@@ -58,6 +59,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const askP = useRef<Promise<string>>(Promise.resolve(''))
   const [conditions, setConditions] = useState<Conditions>('clear')
   const [voiceMsg, setVoiceMsg] = useState('')
+  const reqWho = scenario ? requesterWho(scenario.id) : 'requester'
   const REQUESTER_REPLY = REPLIES[scenario?.sourceLang.slice(0, 2) ?? 'en'] ?? REPLIES.en
   const replyLang = scenario?.sourceLang ?? 'en-GB'
   const [recKeys, setRecKeys] = useState<Set<string>>(new Set())
@@ -98,12 +100,12 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   // Prepare every natural-voice line before the call starts, so each speaker keeps one voice throughout.
   useEffect(() => {
     if (!scenario) return
-    const t = setTimeout(() => void prepareVoices(scenario.segments.filter((s) => !(s.back ? rec.other : rec.requester)).map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : 'requester' as const, mood: moodOf(condFor(conditions, i, s.back)) }))).then(() => setVoiceMsg(voiceNote())), 900)
+    const t = setTimeout(() => void prepareVoices(scenario.segments.filter((s) => !(s.back ? rec.other : rec.requester)).map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : reqWho, mood: moodOf(condFor(conditions, i, s.back)) }))).then(() => setVoiceMsg(voiceNote())), 900)
     return () => clearTimeout(t)
   }, [scenario, conditions, rec.requester, rec.other])
   useEffect(() => {
     const nx = scenario?.segments[index + 1]
-    if (scenario && nx) if (!(nx.back ? rec.other : rec.requester)) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : 'requester', moodOf(condFor(conditions, index + 1, nx.back)))
+    if (scenario && nx) if (!(nx.back ? rec.other : rec.requester)) warmVoice(nx.text, nx.back ? scenario.targetLang : scenario.sourceLang, nx.back ? 'other' : reqWho, moodOf(condFor(conditions, index + 1, nx.back)))
   }, [index, scenario, conditions, rec.requester, rec.other])
   // The call flows on its own: after each answer the next speaker is played automatically.
   useEffect(() => {
@@ -138,7 +140,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     advancing.current = false; clearTimeout(silenceTimer.current)
     const rate = mode === 'slow' ? 0.72 : cur === 'fast' ? 1.3 : cur === 'upset' ? 1.12 : cur === 'hesitant' ? 0.8 : 0.95
     if (cur === 'noisy') stopNoise.current = startNoise()
-    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : 'requester', moodOf(cur), (seg.back ? rec.other : rec.requester) ? clipUrl(speakLang, seg.text) : undefined)
+    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : reqWho, moodOf(cur), (seg.back ? rec.other : rec.requester) ? clipUrl(speakLang, seg.text) : undefined)
   }
 
   playRef.current = () => play('first')
@@ -209,7 +211,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     if (stage !== 'closing' || closeStep !== 'reply') return
     let done = false
     const next = () => { if (!done) { done = true; setTimeout(() => setCloseStep('end'), 500) } }
-    const stop = speakNice(REQUESTER_REPLY, replyLang, next, 0.95, 'requester', 'calm', rec.requester ? clipUrl(replyLang, REQUESTER_REPLY) : undefined)
+    const stop = speakNice(REQUESTER_REPLY, replyLang, next, 0.95, reqWho, 'calm', rec.requester ? clipUrl(replyLang, REQUESTER_REPLY) : undefined)
     const t = setTimeout(next, canSpeak ? 12000 : 3000)
     return () => { done = true; clearTimeout(t); stop() }
   }, [stage, closeStep])

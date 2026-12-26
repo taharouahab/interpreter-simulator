@@ -8,6 +8,11 @@ import Simulation from './pages/Simulation'
 import Assessment from './pages/Assessment'
 import Terminology from './pages/Terminology'
 import History from './pages/History'
+import About from './pages/About'
+import Voices from './pages/Voices'
+
+// About, Privacy and Terms pages: switched on when the privacy and terms text has been reviewed.
+const LEGAL = false
 import type { DomainId, PairId } from './types'
 
 export type Route =
@@ -17,6 +22,8 @@ export type Route =
   | { page: 'assessment'; sessionId?: string }
   | { page: 'terminology' }
   | { page: 'history' }
+  | { page: 'about'; section?: 'about' | 'privacy' | 'terms' }
+  | { page: 'voices' }
 
 const nav: { page: Route['page']; icon: string; label: string }[] = [
   { page: 'dashboard', icon: '⌂', label: 'Dashboard' },
@@ -94,10 +101,12 @@ function App() {
         {route.page === 'assessment' && <Assessment go={go} sessionId={route.sessionId} />}
         {route.page === 'terminology' && <Terminology />}
         {route.page === 'history' && <History go={go} />}
+        {route.page === 'about' && LEGAL && <About section={route.section} key={route.section ?? 'about'} />}
+        {route.page === 'voices' && <Voices />}
 
         {asking && <RequestAccess onClose={() => setAsking(false)} />}
 
-        <footer>INTERPRETER SIMULATOR <span>·</span> PROFESSIONAL PRACTICE, POWERED BY AI</footer>
+        <footer>INTERPRETER SIMULATOR <span>·</span> PROFESSIONAL PRACTICE, POWERED BY AI<div className="legal-links">{LEGAL && <><button onClick={() => go({ page: 'about', section: 'about' })}>About</button><button onClick={() => go({ page: 'about', section: 'privacy' })}>Privacy</button><button onClick={() => go({ page: 'about', section: 'terms' })}>Terms</button></>}<button onClick={() => go({ page: 'voices' })}>Voices</button></div></footer>
       </main>
     </div>
   )

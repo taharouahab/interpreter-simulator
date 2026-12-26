@@ -167,7 +167,9 @@ const TTS_MODEL = process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts'
 const TTS_MODELS = [...new Set([TTS_MODEL, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'])]
 let ttsModelIdx = 0
 // Each speaker gets a fixed voice so two people never sound alike: requester = man, other party = a different man, 'otherF' = woman.
-const TTS_VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_FEMALE || process.env.TTS_VOICE || 'Kore' }
+const TTS_VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', requesterF: process.env.TTS_VOICE_REQUESTER_FEMALE || 'Kore', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_FEMALE || process.env.TTS_VOICE || 'Sulafat' }
+// Voices a person may pick in the app's Voices page (Gemini prebuilt voices).
+const VOICE_NAMES = new Set(['Puck', 'Charon', 'Fenrir', 'Orus', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Algenib', 'Rasalgethi', 'Alnilam', 'Schedar', 'Achird', 'Zubenelgenubi', 'Sadachbia', 'Sadaltager', 'Zephyr', 'Kore', 'Leda', 'Aoede', 'Callirrhoe', 'Autonoe', 'Despina', 'Erinome', 'Laomedeia', 'Achernar', 'Gacrux', 'Pulcherrima', 'Vindemiatrix', 'Sulafat'])
 const TTS_LIMIT = Number(process.env.DAILY_TTS_LIMIT || 300)
 const ttsUsage = new Map()
 const ttsCache = new Map() // identical lines (the built-in scenarios) are generated once for everyone
@@ -192,13 +194,14 @@ async function speakText(body) {
   if (text.length < 2) return { code: 400, body: { error: 'no text' } }
   const lang = /^ar/i.test(String(body.lang ?? '')) ? 'ar' : /^fr/i.test(String(body.lang ?? '')) ? 'fr' : 'en'
   const who = Object.hasOwn(TTS_VOICES, body.who) ? body.who : 'other'
-  const voice = TTS_VOICES[who]
+  const voice = VOICE_NAMES.has(body.voice) ? body.voice : TTS_VOICES[who]
   const mood = body.mood === 'upset' || body.mood === 'hesitant' ? body.mood : 'calm'
   const key = lang + '|' + voice + '|' + mood + '|' + text
   if (ttsCache.has(key)) return { code: 200, body: { audio: ttsCache.get(key) } }
-  const style = lang === 'ar' ? 'Say this in clear, natural Modern Standard Arabic, at a calm, professional pace, like a native speaker' : lang === 'fr' ? 'Say this in natural French, at a calm, professional pace' : 'Say this in natural English, at a calm, professional pace'
-  const tone = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ''
-  const lead = mood === 'calm' ? style : style.replace(/, at a calm, professional pace/, '') + tone
+  const PERSONA = { requester: 'a professional man', requesterF: 'a professional woman', other: 'an ordinary man speaking for himself', otherF: 'an ordinary woman speaking for herself' }
+  const LANG_NAME = { ar: 'clear Modern Standard Arabic with correct pronunciation, like a native speaker', fr: 'natural French', en: 'natural English' }
+  const pace = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ', at a natural, unhurried pace'
+  const lead = `Speak as ${PERSONA[who]} on a live phone call, in ${LANG_NAME[lang]}. Sound relaxed, human and conversational, with natural rhythm and small natural pauses, not like an announcer or a news reader${pace}`
   let r
   for (let n = 0; n < TTS_MODELS.length; n++) {
     const model = TTS_MODELS[(ttsModelIdx + n) % TTS_MODELS.length]
