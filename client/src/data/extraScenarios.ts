@@ -55,9 +55,10 @@ export const extraEnFr: Scenario[] = [
       { speaker: "Administrator", text: "Your daughter will be assessed in her first week, and if she needs extra support with the language, the school will arrange additional lessons free of charge.",
         reference: "Votre fille sera évaluée durant sa première semaine, et si elle a besoin d'un soutien supplémentaire en langue, l'école organisera des cours supplémentaires gratuits.",
         terms: [{ source: "extra support", target: "soutien supplémentaire" }, { source: "free of charge", target: "gratuits" }] },
-      { speaker: "Administrator", text: "There is a parents' meeting on the first Thursday of every month, and you will also receive a school report at the end of each term.",
-        reference: "Une réunion de parents a lieu le premier jeudi de chaque mois, et vous recevrez aussi un bulletin scolaire à la fin de chaque trimestre.",
-        terms: [{ source: "parents' meeting", target: "réunion de parents" }, { source: "school report", target: "bulletin scolaire" }, { source: "term", target: "trimestre" }] },
+      { speaker: "Administrator", text: "Yes, the extra lessons are completely free of charge. There is also a parents' meeting on the first Thursday of every month.",
+        reference: "Oui, ces cours supplémentaires sont entièrement gratuits. Une réunion de parents a également lieu le premier jeudi de chaque mois.",
+        terms: [{ source: "free of charge", target: "gratuits" }, { source: "parents' meeting", target: "réunion de parents" }] },
+
     ],
   },
   {
@@ -98,7 +99,7 @@ export const extraAr: Record<string, { text: string; terms: string[] }[]> = {
     { text: "شكراً لحضورك. لتسجيل ابنتك نحتاج إلى شهادة ميلادها وإثبات العنوان وسجل التطعيم الخاص بها.", terms: ["شهادة ميلاد", "إثبات العنوان", "سجل التطعيم"] },
     { text: "ستبدأ ابنتك الدراسة يوم الاثنين القادم، وتبدأ الدروس في الساعة الثامنة والنصف. يجب على أولياء الأمور إبلاغ المدرسة قبل الساعة التاسعة إذا تغيّب طفل.", terms: ["الدروس", "تغيب"] },
     { text: "ستُقيَّم ابنتك خلال أسبوعها الأول، وإذا احتاجت إلى دعم إضافي في اللغة، فستنظم المدرسة دروساً إضافية مجانية.", terms: ["دعم إضافي", "مجانية"] },
-    { text: "يُعقد اجتماع لأولياء الأمور في أول يوم خميس من كل شهر، كما ستتلقى تقريراً مدرسياً في نهاية كل فصل دراسي.", terms: ["اجتماع لأولياء الأمور", "تقرير", "فصل دراسي"] },
+    { text: "نعم، الدروس الإضافية مجانية تماماً. كما يُعقد اجتماع لأولياء الأمور في أول يوم خميس من كل شهر.", terms: ["مجانية", "اجتماع لأولياء الأمور"] },
   ],
   "hse-spill": [
     { text: "إذا سكبت مادة كيميائية، فلا تحاول تنظيفها بمفردك. حذّر الأشخاص من حولك وأبعدهم عن المنطقة.", terms: ["سكب", "كيميائية"] },
