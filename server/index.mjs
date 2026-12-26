@@ -179,6 +179,11 @@ const TTS_MODEL = process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts'
 // If the first model name is not found, try other known names, and remember the one that works.
 const TTS_MODELS = [...new Set([TTS_MODEL, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'])]
 let ttsModelIdx = 0
+// At most 2 voice requests go to Google at once, so a call that prepares many lines does not trip the rate limit.
+let ttsActive = 0
+const ttsWaiting = []
+const ttsSlot = () => (ttsActive < 2 ? (ttsActive++, Promise.resolve()) : new Promise((ok) => ttsWaiting.push(ok)))
+const ttsDone = () => { const next = ttsWaiting.shift(); if (next) next(); else ttsActive-- }
 // Each speaker gets a fixed voice so two people never sound alike: requester = man, other party = a different man, 'otherF' = woman.
 const TTS_VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', requesterF: process.env.TTS_VOICE_REQUESTER_FEMALE || 'Kore', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_FEMALE || process.env.TTS_VOICE || 'Sulafat' }
 // Voices a person may pick in the app's Voices page (Gemini prebuilt voices).
@@ -246,21 +251,28 @@ async function speakText(body) {
   const lead = `Speak as ${PERSONA[who]} on a live phone call, in ${LANG_NAME[lang]}. Sound relaxed, human and conversational, with natural rhythm and small natural pauses, not like an announcer or a news reader${pace}`
   // Spoken Arabic drops the final case/tanween marks ("shukran", not "shukran-an"); the voice stumbles on them, so they are removed before speaking.
   const spoken = lang === 'ar' ? (await addVowels(text)).replace(/[\u064B\u064C\u064D](?=[\u0627\u0649]?[\u064B-\u0652]*(?:\s|[.,;:!?؟،؛…]|$))/g, '') : text
+  // Each model has its own quota: on 429 (too many requests) or a wrong name (404/400) try the next model; if every model is busy, wait a few seconds and go round once more.
   let r
-  for (let n = 0; n < TTS_MODELS.length; n++) {
-    const model = TTS_MODELS[(ttsModelIdx + n) % TTS_MODELS.length]
-    r = await fetch(`${GEMINI_API}/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: `${lead}: ${spoken}` }] }],
-        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-      }),
-    })
-    if (r.ok) { ttsModelIdx = (ttsModelIdx + n) % TTS_MODELS.length; break }
-    if (r.status !== 404 && r.status !== 400) break // only a wrong model name is worth trying the next name for
-    console.error(`TTS model ${model} answered ${r.status}`)
-  }
+  const reqBody = JSON.stringify({
+    contents: [{ parts: [{ text: `${lead}: ${spoken}` }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+  })
+  await ttsSlot()
+  try {
+    rounds: for (let round = 0; round < 2; round++) {
+      let busy = false
+      for (let n = 0; n < TTS_MODELS.length; n++) {
+        const model = TTS_MODELS[(ttsModelIdx + n) % TTS_MODELS.length]
+        r = await fetch(`${GEMINI_API}/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' }, body: reqBody })
+        if (r.ok) { ttsModelIdx = (ttsModelIdx + n) % TTS_MODELS.length; break rounds }
+        console.error(`TTS model ${model} answered ${r.status}`)
+        if (r.status === 429) busy = true
+        else if (r.status !== 404 && r.status !== 400) break rounds
+      }
+      if (!busy) break
+      await new Promise((ok) => setTimeout(ok, 5000))
+    }
+  } finally { ttsDone() }
   if (!r.ok) throw new Error(`Gemini TTS ${r.status}`)
   const out = await r.json()
   const part = out.candidates?.[0]?.content?.parts?.find((x) => x.inlineData?.data || x.inline_data?.data)
