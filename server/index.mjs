@@ -189,6 +189,35 @@ function pcmToWav(pcm, rate) {
   h.write('data', 36); h.writeUInt32LE(pcm.length, 40)
   return Buffer.concat([h, pcm])
 }
+// Arabic is written without short vowels, so the voice has to guess them (and guesses names and terms wrong).
+// We ask the text model once per line to add the vowel marks (tashkeel); the result is cached. Any failure falls back to the plain text.
+const ARABIC_VOWELS = process.env.ARABIC_VOWELS !== 'off'
+const vowelCache = new Map()
+async function addVowels(text) {
+  if (!ARABIC_VOWELS || !GEMINI_KEY) return text
+  if (vowelCache.has(text)) return vowelCache.get(text)
+  let out = text
+  try {
+    const r = await fetch(`${GEMINI_API}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(12000),
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: `Add full Arabic diacritics (tashkeel: fatha, damma, kasra, sukun, shadda, tanwin) to this spoken Modern Standard Arabic sentence so that a text-to-speech voice pronounces every word correctly, including names and medical, legal or technical terms. Do not change, add or remove any word or punctuation mark. Reply with the vowelled sentence only.\n\n${text}` }] }],
+        generationConfig: { temperature: 0 },
+      }),
+    })
+    if (r.ok) {
+      const data = await r.json()
+      const got = clean(data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '')
+      const strip = (x) => x.replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/\s+/g, ' ').trim()
+      if (got && strip(got) === strip(text)) out = got // only accept it if the words are exactly the same
+    }
+  } catch { /* plain text is fine */ }
+  if (vowelCache.size >= 600) vowelCache.delete(vowelCache.keys().next().value)
+  vowelCache.set(text, out)
+  return out
+}
 async function speakText(body) {
   const text = clean(body.text).slice(0, 700)
   if (text.length < 2) return { code: 400, body: { error: 'no text' } }
@@ -199,9 +228,10 @@ async function speakText(body) {
   const key = lang + '|' + voice + '|' + mood + '|' + text
   if (ttsCache.has(key)) return { code: 200, body: { audio: ttsCache.get(key) } }
   const PERSONA = { requester: 'a professional man', requesterF: 'a professional woman', other: 'an ordinary man speaking for himself', otherF: 'an ordinary woman speaking for herself' }
-  const LANG_NAME = { ar: 'clear Modern Standard Arabic with correct pronunciation, like a native speaker', fr: 'natural French', en: 'natural English' }
+  const LANG_NAME = { ar: 'Arabic, as a native Arab speaker would say it in a real phone conversation: correct vowels and pronunciation, expressive intonation that rises and falls with the meaning, never flat or monotone', fr: 'natural French', en: 'natural English' }
   const pace = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ', at a natural, unhurried pace'
   const lead = `Speak as ${PERSONA[who]} on a live phone call, in ${LANG_NAME[lang]}. Sound relaxed, human and conversational, with natural rhythm and small natural pauses, not like an announcer or a news reader${pace}`
+  const spoken = lang === 'ar' ? await addVowels(text) : text
   let r
   for (let n = 0; n < TTS_MODELS.length; n++) {
     const model = TTS_MODELS[(ttsModelIdx + n) % TTS_MODELS.length]
@@ -209,7 +239,7 @@ async function speakText(body) {
       method: 'POST',
       headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: `${lead}: ${text}` }] }],
+        contents: [{ parts: [{ text: `${lead}: ${spoken}` }] }],
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
       }),
     })
