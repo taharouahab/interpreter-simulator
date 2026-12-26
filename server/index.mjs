@@ -409,7 +409,7 @@ function serveStatic(req, res) {
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON, arabicVoice: ARABIC_VOWELS ? 'vowels+no-tanween' : 'no-tanween' })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
   if (req.method === 'GET' && req.url === '/api/voices') return send(200, { keys: listVoices() })
   if (req.method === 'POST' && req.url === '/api/request-access') {

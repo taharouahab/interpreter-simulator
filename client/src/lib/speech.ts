@@ -56,7 +56,7 @@ export function speak(text: string, lang: string, onEnd: () => void, rate = 0.95
     if (cancelled) return
     window.speechSynthesis.cancel()
     // Hesitant speakers pause after commas; upset speakers sound higher and tenser.
-    const u = new SpeechSynthesisUtterance(mood === 'hesitant' ? text.replace(/([,;:،؛])\s/g, '$1 … ') : text)
+    const u = new SpeechSynthesisUtterance((mood === 'hesitant' ? text.replace(/([,;:،؛])\s/g, '$1 … ') : text).replace(/[\u064B\u064C\u064D](?=[\u0627\u0649]?(?:\s|[.,;:!?؟،؛…]|$))/g, ''))
     u.lang = lang
     u.rate = rate
     const { v, pitch } = pickVoice(lang, who)
