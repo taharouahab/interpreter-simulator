@@ -38,7 +38,10 @@ const REPLIES: Record<string, string> = { en: "There's nothing else. Thank you, 
 // A woman's closing line is worded slightly differently so that her recording (a different voice) never shares a file with the man's.
 const REPLIES_F: Record<string, string> = { en: "There is nothing else. Thank you, interpreter.", fr: "Non, c'est tout. Merci beaucoup, interprète." }
 // What the caller says once, right after the interpreter has answered and given the opening script (a woman's wording differs slightly, so her recording is a different file).
+// Set to true to add a one-time spoken introduction from the caller at the start of the call (off for now).
+const INTRO = false
 const introLine = (domain: string, lang: string, who: string) => {
+  if (!INTRO) return ''
   const org = (AGENCY[domain] ?? '').split(' · ')[0]
   if (!org) return ''
   const f = who === 'requesterF'

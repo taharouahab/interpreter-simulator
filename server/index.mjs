@@ -248,14 +248,23 @@ async function speakText(body) {
   const PERSONA = { requester: 'a professional man', requesterF: 'a professional woman', other: 'an ordinary man speaking for himself', otherF: 'an ordinary woman speaking for herself' }
   const LANG_NAME = { ar: 'Arabic, as a native Arab speaker would say it in a real phone conversation: correct vowels and pronunciation, expressive intonation that rises and falls with the meaning, never flat or monotone', fr: 'natural French', en: 'natural English' }
   const pace = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ', at a natural, unhurried pace'
-  // Direction goes in a separate "notes" block above the transcript, so the voice acts it and never reads it aloud.
-  const lead = `# AUDIO PROFILE\n${PERSONA[who]}, speaking on a live phone call.\n\n## DIRECTOR'S NOTES (never read these aloud)\nLanguage: ${LANG_NAME[lang]}.\nStyle: relaxed, human and conversational, with natural rhythm and small natural pauses; not an announcer or a news reader${pace}.\nSpeak only the transcript below, word for word, and add nothing before or after it.\n\n#### TRANSCRIPT`
+  // Three ways of directing the voice (set TTS_PROMPT in Render to switch without new code):
+  //  short   - one short instruction before the text, the usual way ("Say ...: text")
+  //  notes   - direction in a separate block above a TRANSCRIPT heading
+  //  classic - the longer one-line instruction used before   [default]
+  const SHORT_LANG = { ar: 'Arabic with correct vowels and pronunciation', fr: 'French', en: 'English' }
+  const style = process.env.TTS_PROMPT || 'classic'
+  const lead = style === 'notes'
+    ? `# AUDIO PROFILE\n${PERSONA[who]}, speaking on a live phone call.\n\n## DIRECTOR'S NOTES (never read these aloud)\nLanguage: ${LANG_NAME[lang]}.\nStyle: relaxed, human and conversational, with natural rhythm and small natural pauses; not an announcer or a news reader${pace}.\nSpeak only the transcript below, word for word, and add nothing before or after it.\n\n#### TRANSCRIPT\n`
+    : style === 'classic'
+      ? `Speak as ${PERSONA[who]} on a live phone call, in ${LANG_NAME[lang]}. Sound relaxed, human and conversational, with natural rhythm and small natural pauses, not like an announcer or a news reader${pace}: `
+      : `Say this naturally, like ${PERSONA[who]} on a real phone call, in ${SHORT_LANG[lang.slice(0, 2)] ?? 'the same language'}${pace}: `
   // Spoken Arabic drops the final case/tanween marks ("shukran", not "shukran-an"); the voice stumbles on them, so they are removed before speaking.
   const spoken = lang === 'ar' ? (await addVowels(text)).replace(/[\u064B\u064C\u064D](?=[\u0627\u0649]?[\u064B-\u0652]*(?:\s|[.,;:!?؟،؛…]|$))/g, '') : text
   // Each model has its own quota: on 429 (too many requests) or a wrong name (404/400) try the next model; if every model is busy, wait a few seconds and go round once more.
   let r
   const reqBody = JSON.stringify({
-    contents: [{ parts: [{ text: `${lead}\n${spoken}` }] }],
+    contents: [{ parts: [{ text: `${lead}${spoken}` }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
   })
   await ttsSlot()
@@ -435,7 +444,7 @@ function serveStatic(req, res) {
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON, model: activeModel, arabicVoice: ARABIC_VOWELS ? 'vowels+no-tanween' : 'no-tanween' })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON, model: activeModel, voicePrompt: process.env.TTS_PROMPT || 'classic', arabicVoice: ARABIC_VOWELS ? 'vowels+no-tanween' : 'no-tanween' })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
   if (req.method === 'GET' && req.url === '/api/voices') return send(200, { keys: listVoices() })
   if (req.method === 'POST' && req.url === '/api/request-access') {
