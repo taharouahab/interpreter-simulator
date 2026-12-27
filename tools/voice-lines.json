@@ -60,6 +60,12 @@
 "text": "Merci, docteur, au prochain rendez-vous."
 },
 {
+"key": "04ad3028d27e6a",
+"lang": "en",
+"who": "requester",
+"text": "Hello, this is City General Hospital. I need an interpreter for this call."
+},
+{
 "key": "173208657341a6",
 "lang": "en",
 "who": "requester",
@@ -126,6 +132,12 @@
 "text": "Merci, monsieur l'agent."
 },
 {
+"key": "1bd4dce139e41a",
+"lang": "en",
+"who": "requester",
+"text": "Hello, this is Metropolitan Police. I need an interpreter for this call."
+},
+{
 "key": "1c6cf1319ba732",
 "lang": "en",
 "who": "requesterF",
@@ -172,6 +184,12 @@
 "lang": "fr",
 "who": "other",
 "text": "Merci beaucoup. Au prochain rendez-vous."
+},
+{
+"key": "03d8bc4db5f1ba",
+"lang": "en",
+"who": "requesterF",
+"text": "Hello, Riverside Community Services speaking. I need an interpreter for this call."
 },
 {
 "key": "162ebe5cb89fd6",
@@ -238,6 +256,12 @@
 "lang": "fr",
 "who": "other",
 "text": "Merci, chef."
+},
+{
+"key": "079af457c73060",
+"lang": "en",
+"who": "requester",
+"text": "Hello, this is Northfield Industrial Site. I need an interpreter for this call."
 },
 {
 "key": "08179d54409abf",
@@ -472,6 +496,12 @@
 "lang": "fr",
 "who": "other",
 "text": "Merci, j'ai compris."
+},
+{
+"key": "10abc8ba490f18",
+"lang": "en",
+"who": "requesterF",
+"text": "Hello, Northfield Industrial Site speaking. I need an interpreter for this call."
 },
 {
 "key": "009ccf58ebd39e",
@@ -732,6 +762,12 @@
 "text": "Merci. L'infirmière va maintenant vous emmener faire l'électrocardiogramme, et je vous reverrai avec les résultats dans l'heure."
 },
 {
+"key": "1949532071a8db",
+"lang": "fr",
+"who": "requester",
+"text": "Bonjour, ici City General Hospital. J'ai besoin d'un interprète pour cet appel."
+},
+{
 "key": "0895b8e472167b",
 "lang": "fr",
 "who": "requester",
@@ -768,6 +804,12 @@
 "text": "Merci de votre coopération. Veuillez lire la déposition attentivement, signer chaque page, et nous vous contacterons si le tribunal a besoin de vous."
 },
 {
+"key": "16a1abc3b8f88b",
+"lang": "fr",
+"who": "requester",
+"text": "Bonjour, ici Metropolitan Police. J'ai besoin d'un interprète pour cet appel."
+},
+{
 "key": "1557f3ac22cade",
 "lang": "fr",
 "who": "requesterF",
@@ -790,6 +832,12 @@
 "lang": "fr",
 "who": "requesterF",
 "text": "C'est tout pour aujourd'hui. Nous examinerons votre demande et vous enverrons une décision par courrier dans un délai de quatre semaines."
+},
+{
+"key": "138940e13e3679",
+"lang": "fr",
+"who": "requesterF",
+"text": "Bonjour, ici Riverside Community Services. Il me faut un interprète pour cet appel."
 },
 {
 "key": "1cde747086c81f",
@@ -826,6 +874,12 @@
 "lang": "fr",
 "who": "requester",
 "text": "Des questions ? Sinon, veuillez signer la feuille de présence et mettre votre équipement avant de vous rendre à votre zone de travail."
+},
+{
+"key": "18d74331fbe8ed",
+"lang": "fr",
+"who": "requester",
+"text": "Bonjour, ici Northfield Industrial Site. J'ai besoin d'un interprète pour cet appel."
 },
 {
 "key": "0e72e6febe6a8e",
@@ -946,5 +1000,11 @@
 "lang": "fr",
 "who": "requesterF",
 "text": "Bien. N'oubliez pas : ne travaillez jamais seuls avec des produits chimiques et signalez tout déversement, même minime. Merci de votre attention."
+},
+{
+"key": "081224f09b90c8",
+"lang": "fr",
+"who": "requesterF",
+"text": "Bonjour, ici Northfield Industrial Site. Il me faut un interprète pour cet appel."
 }
 ]

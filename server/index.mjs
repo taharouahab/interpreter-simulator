@@ -248,13 +248,14 @@ async function speakText(body) {
   const PERSONA = { requester: 'a professional man', requesterF: 'a professional woman', other: 'an ordinary man speaking for himself', otherF: 'an ordinary woman speaking for herself' }
   const LANG_NAME = { ar: 'Arabic, as a native Arab speaker would say it in a real phone conversation: correct vowels and pronunciation, expressive intonation that rises and falls with the meaning, never flat or monotone', fr: 'natural French', en: 'natural English' }
   const pace = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ', at a natural, unhurried pace'
-  const lead = `Speak as ${PERSONA[who]} on a live phone call, in ${LANG_NAME[lang]}. Sound relaxed, human and conversational, with natural rhythm and small natural pauses, not like an announcer or a news reader${pace}`
+  // Direction goes in a separate "notes" block above the transcript, so the voice acts it and never reads it aloud.
+  const lead = `# AUDIO PROFILE\n${PERSONA[who]}, speaking on a live phone call.\n\n## DIRECTOR'S NOTES (never read these aloud)\nLanguage: ${LANG_NAME[lang]}.\nStyle: relaxed, human and conversational, with natural rhythm and small natural pauses; not an announcer or a news reader${pace}.\nSpeak only the transcript below, word for word, and add nothing before or after it.\n\n#### TRANSCRIPT`
   // Spoken Arabic drops the final case/tanween marks ("shukran", not "shukran-an"); the voice stumbles on them, so they are removed before speaking.
   const spoken = lang === 'ar' ? (await addVowels(text)).replace(/[\u064B\u064C\u064D](?=[\u0627\u0649]?[\u064B-\u0652]*(?:\s|[.,;:!?؟،؛…]|$))/g, '') : text
   // Each model has its own quota: on 429 (too many requests) or a wrong name (404/400) try the next model; if every model is busy, wait a few seconds and go round once more.
   let r
   const reqBody = JSON.stringify({
-    contents: [{ parts: [{ text: `${lead}: ${spoken}` }] }],
+    contents: [{ parts: [{ text: `${lead}\n${spoken}` }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
   })
   await ttsSlot()

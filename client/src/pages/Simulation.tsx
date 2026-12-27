@@ -37,6 +37,15 @@ const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
 const REPLIES: Record<string, string> = { en: "There's nothing else. Thank you, interpreter.", fr: "Non, c'est tout. Merci, interprète." }
 // A woman's closing line is worded slightly differently so that her recording (a different voice) never shares a file with the man's.
 const REPLIES_F: Record<string, string> = { en: "There is nothing else. Thank you, interpreter.", fr: "Non, c'est tout. Merci beaucoup, interprète." }
+// What the caller says once, right after the interpreter has answered and given the opening script (a woman's wording differs slightly, so her recording is a different file).
+const introLine = (domain: string, lang: string, who: string) => {
+  const org = (AGENCY[domain] ?? '').split(' · ')[0]
+  if (!org) return ''
+  const f = who === 'requesterF'
+  return lang.startsWith('fr')
+    ? (f ? `Bonjour, ici ${org}. Il me faut un interprète pour cet appel.` : `Bonjour, ici ${org}. J'ai besoin d'un interprète pour cet appel.`)
+    : (f ? `Hello, ${org} speaking. I need an interpreter for this call.` : `Hello, this is ${org}. I need an interpreter for this call.`)
+}
 const MIXED: Conditions[] = ['clear', 'fast', 'noisy']
 const condFor = (c: Conditions, i: number, back?: boolean): Conditions => (c === 'mixed' ? MIXED[i % MIXED.length] : (c === 'upset' || c === 'hesitant') && !back ? 'clear' : c)
 const moodOf = (c: Conditions): Mood => (c === 'upset' ? 'upset' : c === 'hesitant' ? 'hesitant' : 'calm')
@@ -64,11 +73,13 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const reqWho = scenario ? requesterWho(scenario.id) : 'requester'
   const REQUESTER_REPLY = (reqWho === 'requesterF' ? REPLIES_F : REPLIES)[scenario?.sourceLang.slice(0, 2) ?? 'en'] ?? REPLIES.en
   const replyLang = scenario?.sourceLang ?? 'en-GB'
+  const intro = scenario ? introLine(scenario.domain, scenario.sourceLang, reqWho) : ''
+  const introDone = useRef(false)
   const [recKeys, setRecKeys] = useState<Set<string>>(new Set())
   useEffect(() => { void loadRecordings().then(setRecKeys) }, [])
   // A speaker uses real recordings only when EVERY line of that speaker in this scenario is recorded, so one person never switches between a real voice and a machine voice.
   const rec = (() => {
-    const need = { requester: [lineKey(replyLang, REQUESTER_REPLY)], other: [] as string[] }
+    const need = { requester: [lineKey(replyLang, REQUESTER_REPLY), ...(intro ? [lineKey(replyLang, intro)] : [])], other: [] as string[] }
     for (const s of scenario?.segments ?? []) (s.back ? need.other : need.requester).push(lineKey(s.back ? scenario!.targetLang : scenario!.sourceLang, s.text))
     return { requester: scenario !== undefined && need.requester.every((k) => recKeys.has(k)), other: scenario !== undefined && conditions !== 'upset' && conditions !== 'hesitant' && need.other.length > 0 && need.other.every((k) => recKeys.has(k)) }
   })()
@@ -102,7 +113,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   // Prepare every natural-voice line before the call starts, so each speaker keeps one voice throughout.
   useEffect(() => {
     if (!scenario) return
-    const t = setTimeout(() => void prepareVoices(scenario.segments.filter((s) => !(s.back ? rec.other : rec.requester)).map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : reqWho, mood: moodOf(condFor(conditions, i, s.back)) }))).then(() => setVoiceMsg(voiceNote())), 900)
+    const t = setTimeout(() => void prepareVoices([...(intro && !rec.requester ? [{ text: intro, lang: scenario.sourceLang, who: reqWho, mood: 'calm' as const }] : []), ...scenario.segments.filter((s) => !(s.back ? rec.other : rec.requester)).map((s, i) => ({ text: s.text, lang: s.back ? scenario.targetLang : scenario.sourceLang, who: s.back ? 'other' as const : reqWho, mood: moodOf(condFor(conditions, i, s.back)) }))]).then(() => setVoiceMsg(voiceNote())), 900)
     return () => clearTimeout(t)
   }, [scenario, conditions, rec.requester, rec.other])
   useEffect(() => {
@@ -142,7 +153,11 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     advancing.current = false; clearTimeout(silenceTimer.current)
     const rate = mode === 'slow' ? 0.72 : cur === 'fast' ? 1.3 : cur === 'upset' ? 1.12 : cur === 'hesitant' ? 0.8 : 0.95
     if (cur === 'noisy') stopNoise.current = startNoise()
-    stopSpeak.current = speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : reqWho, moodOf(cur), (seg.back ? rec.other : rec.requester) ? clipUrl(speakLang, seg.text) : undefined)
+    const sayLine = () => speakNice(seg.text, speakLang, () => { stopNoise.current(); endedAt.current = Date.now(); setPhase('answering'); if (handsFreeRef.current && canListen) setTimeout(startMic, 300) }, rate, seg.back ? 'other' : reqWho, moodOf(cur), (seg.back ? rec.other : rec.requester) ? clipUrl(speakLang, seg.text) : undefined)
+    if (mode === 'first' && index === 0 && intro && !introDone.current) {
+      introDone.current = true
+      stopSpeak.current = speakNice(intro, scenario.sourceLang, () => { stopSpeak.current = sayLine() }, 0.95, reqWho, 'calm', rec.requester ? clipUrl(scenario.sourceLang, intro) : undefined)
+    } else stopSpeak.current = sayLine()
   }
 
   playRef.current = () => play('first')
@@ -219,6 +234,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   }, [stage, closeStep])
 
   const answerCall = () => {
+    introDone.current = false
     clearTakes()
     setProtocolOn(protocolOn)
     if (protocolOn) { setProfile(profile); setStage('opening') } else { autoRef.current = true; setStage('segments') }
@@ -341,6 +357,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
           )
           return <>{party(req, scenario.sourceLang, !seg.back)}{party(oth, scenario.targetLang, !!seg.back)}</>
         })()}
+        {showText && index === 0 && intro && <p className="muted">📞 {intro}</p>}
         {showText && <blockquote dir={isRtl(speakLang) ? 'rtl' : 'ltr'} lang={speakLang}>{seg.text}</blockquote>}
         <div className="row">
           {phase === 'idle'
