@@ -31,19 +31,25 @@ const ffmpeg = findFfmpeg()
 
 const wanted = lines.filter((l) => !(fs.existsSync(path.join(out, l.key + '.mp3')) && fs.statSync(path.join(out, l.key + '.mp3')).size > 500) && (!only || l.lang === only))
 console.log(`${lines.length} lines in total, ${wanted.length} to make.`)
-let made = 0, failed = 0
+let made = 0, failed = 0, streak = 0
 for (const l of wanted) {
   const lang = { ar: 'ar-SA', fr: 'fr-FR', en: 'en-GB' }[l.lang]
   let audio = null
-  for (let attempt = 0; attempt < 4 && !audio; attempt++) {
+  for (let attempt = 0; attempt < 2 && !audio; attempt++) {
     try {
       const r = await fetch(base + '/api/speak', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-password': password }, body: JSON.stringify({ text: l.text, lang, who: l.who }) })
       if (r.status === 401) { console.error('The server wants the password: set APP_PASSWORD (or keep it in server/.env).'); process.exit(1) }
       if (r.ok) audio = (await r.json()).audio
-      else { console.log(`  ${l.key} answered ${r.status}, waiting...`); await new Promise((ok) => setTimeout(ok, 15000 * (attempt + 1))) }
+      else { console.log(`  ${l.key} answered ${r.status}, waiting...`); await new Promise((ok) => setTimeout(ok, 20000)) }
     } catch (e) { console.error('Cannot reach the server at', base, '- is it running?'); process.exit(1) }
   }
-  if (!audio) { failed++; console.log(`  FAILED ${l.lang}/${l.who}: ${l.text.slice(0, 50)}`); continue }
+  if (!audio) {
+    failed++; streak++
+    console.log(`  FAILED ${l.lang}/${l.who}: ${l.text.slice(0, 50)}`)
+    if (streak >= 2) { console.log('\nThe voice quota seems used up for now. Everything made so far is saved. Run this again later.'); break }
+    continue
+  }
+  streak = 0
   const wav = path.join(out, l.key + '.tmp.wav')
   fs.writeFileSync(wav, Buffer.from(audio, 'base64'))
   const enc = spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', wav, '-af', 'loudnorm=I=-19:TP=-2:LRA=11', '-ac', '1', '-b:a', '64k', path.join(out, l.key + '.mp3')])
