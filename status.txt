@@ -1,0 +1,26 @@
+✅ EN-FR Chest pain at the GP surgery: caller (man) 6/6 ✓ · other 5/5 ✓
+✅ EN-FR Police interview: witness statement: caller (man) 6/6 ✓ · other 5/5 ✓
+⬜ EN-FR Housing benefit appointment: caller (woman) 1/5 · other 0/4
+⬜ EN-FR Site safety briefing: caller (man) 1/6 · other 0/5
+⬜ EN-FR Discharge instructions after surgery: caller (man) 1/6 · other 0/5
+⬜ EN-FR Reporting a stolen bag: caller (man) 1/6 · other 1/5
+⬜ EN-FR School enrolment meeting: caller (woman) 0/6 · other 0/5
+⬜ EN-FR Chemical spill procedure: caller (woman) 0/6 · other 0/5
+✅ EN-AR Chest pain at the GP surgery: caller (man) 6/6 ✓ · other 5/5 ✓
+✅ EN-AR Police interview: witness statement: caller (man) 6/6 ✓ · other 5/5 ✓
+⬜ EN-AR Housing benefit appointment: caller (woman) 1/5 · other 4/4 ✓
+⬜ EN-AR Site safety briefing: caller (man) 1/6 · other 5/5 ✓
+⬜ EN-AR Discharge instructions after surgery: caller (man) 1/6 · other 5/5 ✓
+⬜ EN-AR Reporting a stolen bag: caller (man) 1/6 · other 5/5 ✓
+⬜ EN-AR School enrolment meeting: caller (woman) 0/6 · other 0/5
+⬜ EN-AR Chemical spill procedure: caller (woman) 0/6 · other 0/5
+⬜ FR-AR Chest pain at the GP surgery: caller (man) 0/6 · other 5/5 ✓
+⬜ FR-AR Police interview: witness statement: caller (man) 0/6 · other 5/5 ✓
+⬜ FR-AR Housing benefit appointment: caller (woman) 0/5 · other 4/4 ✓
+⬜ FR-AR Site safety briefing: caller (man) 0/6 · other 5/5 ✓
+⬜ FR-AR Discharge instructions after surgery: caller (man) 0/6 · other 5/5 ✓
+⬜ FR-AR Reporting a stolen bag: caller (man) 0/6 · other 5/5 ✓
+⬜ FR-AR School enrolment meeting: caller (woman) 0/6 · other 0/5
+⬜ FR-AR Chemical spill procedure: caller (woman) 0/6 · other 0/5
+
+4 of 24 scenarios fully recorded. ✅ both done · 🟡 caller done · ⬜ caller not done

@@ -9,7 +9,11 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const out = path.join(root, 'client', 'public', 'voices')
 const base = process.env.SIM_URL || 'http://localhost:' + (process.env.PORT || 8787)
 const lines = JSON.parse(fs.readFileSync(path.join(root, 'tools', 'voice-lines.json'), 'utf8'))
-const only = process.argv[2] // optional: a language (ar, fr, en) to do first
+const redo = process.argv.includes('redo') // 'redo' makes the files that were recorded with the old setting again
+const only = process.argv.slice(2).find((a) => ['ar', 'fr', 'en'].includes(a)) // optional: a language (ar, fr, en) to do first
+const freshFile = path.join(root, 'tools', 'voices-fresh.json') // keys already made with the current setting
+const fresh = new Set(fs.existsSync(freshFile) ? JSON.parse(fs.readFileSync(freshFile, 'utf8')) : [])
+const hasFile = (k) => fs.existsSync(path.join(out, k + '.mp3')) && fs.statSync(path.join(out, k + '.mp3')).size > 500
 const password = process.env.APP_PASSWORD || (() => {
   try { return /^APP_PASSWORD=(.*)$/m.exec(fs.readFileSync(path.join(root, 'server', '.env'), 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '') ?? '' } catch { return '' }
 })()
@@ -29,7 +33,11 @@ function findFfmpeg() {
 }
 const ffmpeg = findFfmpeg()
 
-const wanted = lines.filter((l) => !(fs.existsSync(path.join(out, l.key + '.mp3')) && fs.statSync(path.join(out, l.key + '.mp3')).size > 500) && (!only || l.lang === only))
+// When redoing, fix first the scenarios that are already complete, so they sound right as soon as possible.
+const prio = new Set()
+try { for (const sc of JSON.parse(fs.readFileSync(path.join(root, 'tools', 'voice-scenarios.json'), 'utf8'))) if ([...sc.requester, ...sc.other].every(hasFile)) [...sc.requester, ...sc.other].forEach((k) => prio.add(k)) } catch { /* no list: normal order */ }
+const wanted = lines.filter((l) => (!only || l.lang === only) && (redo ? hasFile(l.key) && !fresh.has(l.key) : !hasFile(l.key)))
+if (redo) wanted.sort((x, y) => Number(prio.has(y.key)) - Number(prio.has(x.key)))
 console.log(`${lines.length} lines in total, ${wanted.length} to make.`)
 let made = 0, failed = 0, streak = 0
 for (const l of wanted) {
@@ -52,9 +60,11 @@ for (const l of wanted) {
   streak = 0
   const wav = path.join(out, l.key + '.tmp.wav')
   fs.writeFileSync(wav, Buffer.from(audio, 'base64'))
-  const enc = spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', wav, '-af', 'loudnorm=I=-19:TP=-2:LRA=11', '-ac', '1', '-b:a', '64k', path.join(out, l.key + '.mp3')])
+  const enc = spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', wav, '-af', 'loudnorm=I=-19:TP=-2:LRA=11', '-ac', '1', '-b:a', '64k', path.join(out, l.key + '.new.mp3')])
   fs.rmSync(wav, { force: true })
-  if (enc.status !== 0) { failed++; fs.rmSync(path.join(out, l.key + '.mp3'), { force: true }); console.log('  encode failed for', l.key, String(enc.stderr ?? '').slice(0, 200)); continue }
+  if (enc.status !== 0) { failed++; fs.rmSync(path.join(out, l.key + '.new.mp3'), { force: true }); console.log('  encode failed for', l.key, String(enc.stderr ?? '').slice(0, 200)); continue }
+  fs.renameSync(path.join(out, l.key + '.new.mp3'), path.join(out, l.key + '.mp3'))
+  fresh.add(l.key); fs.writeFileSync(freshFile, JSON.stringify([...fresh]))
   made++
   console.log(`  ${made + failed}/${wanted.length} ${l.lang} ${l.who}: ${l.text.slice(0, 46)}`)
 }
