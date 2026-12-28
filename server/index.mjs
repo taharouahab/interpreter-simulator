@@ -179,6 +179,8 @@ const TTS_MODEL = process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts'
 // If the first model name is not found, try other known names, and remember the one that works.
 const TTS_MODELS = [...new Set([TTS_MODEL, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'])]
 let ttsModelIdx = 0
+const ttsSkip = new Map() // model -> time until which it is skipped (Infinity = does not exist)
+let lastTtsModel = ''
 // At most 2 voice requests go to Google at once, so a call that prepares many lines does not trip the rate limit.
 let ttsActive = 0
 const ttsWaiting = []
@@ -271,13 +273,17 @@ async function speakText(body) {
   try {
     rounds: for (let round = 0; round < 2; round++) {
       let busy = false
-      for (let n = 0; n < TTS_MODELS.length; n++) {
-        const model = TTS_MODELS[(ttsModelIdx + n) % TTS_MODELS.length]
+      const now = Date.now()
+      // Always start from the preferred (best) model; one that just answered 429 is skipped for a minute, one that does not exist for good.
+      let order = TTS_MODELS.filter((m, i) => TTS_MODELS.indexOf(m) === i && !(ttsSkip.get(m) > now))
+      if (order.length === 0) order = TTS_MODELS.filter((m, i) => TTS_MODELS.indexOf(m) === i && ttsSkip.get(m) !== Infinity)
+      for (const model of order) {
         r = await fetch(`${GEMINI_API}/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' }, body: reqBody })
-        if (r.ok) { ttsModelIdx = (ttsModelIdx + n) % TTS_MODELS.length; break rounds }
+        if (r.ok) { lastTtsModel = model; break rounds }
         console.error(`TTS model ${model} answered ${r.status}`)
-        if (r.status === 429) busy = true
-        else if (r.status !== 404 && r.status !== 400) break rounds
+        if (r.status === 429) { busy = true; ttsSkip.set(model, Date.now() + 60000) }
+        else if (r.status === 404 || r.status === 400) ttsSkip.set(model, Infinity)
+        else break rounds
       }
       if (!busy) break
       await new Promise((ok) => setTimeout(ok, 5000))
@@ -444,7 +450,7 @@ function serveStatic(req, res) {
 
 http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
-  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON, model: activeModel, voicePrompt: process.env.TTS_PROMPT || 'classic', arabicVoice: ARABIC_VOWELS ? 'vowels+no-tanween' : 'no-tanween' })
+  if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON, model: activeModel, voicePrompt: process.env.TTS_PROMPT || 'classic', voiceModel: lastTtsModel || (process.env.TTS_MODEL || 'default'), arabicVoice: ARABIC_VOWELS ? 'vowels+no-tanween' : 'no-tanween' })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
   if (req.method === 'GET' && req.url === '/api/voices') return send(200, { keys: listVoices() })
   if (req.method === 'POST' && req.url === '/api/request-access') {
