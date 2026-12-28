@@ -177,7 +177,7 @@ async function transcribe(body) {
 // ---- Natural voice for the lines the other party speaks (Gemini TTS; falls back to the phone's own voice) ----
 const TTS_MODEL = process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts'
 // If the first model name is not found, try other known names, and remember the one that works.
-const TTS_MODELS = [...new Set([TTS_MODEL, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'])]
+const TTS_MODELS = [...new Set([TTS_MODEL, 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts', 'gemini-2.5-pro-preview-tts'])]
 let ttsModelIdx = 0
 const ttsSkip = new Map() // model -> time until which it is skipped (Infinity = does not exist)
 let lastTtsModel = ''
@@ -265,10 +265,12 @@ async function speakText(body) {
   const spoken = lang === 'ar' ? (await addVowels(text)).replace(/[\u064B\u064C\u064D](?=[\u0627\u0649]?[\u064B-\u0652]*(?:\s|[.,;:!?؟،؛…]|$))/g, '') : text
   // Each model has its own quota: on 429 (too many requests) or a wrong name (404/400) try the next model; if every model is busy, wait a few seconds and go round once more.
   let r
-  const reqBody = JSON.stringify({
-    contents: [{ parts: [{ text: `${lead}${spoken}` }] }],
-    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-  })
+  // Gemini 3.8 TTS: "text" is the exact transcript and the direction goes in speech_metadata.style (so it is acted, never read aloud).
+  // Older models take the direction as a sentence in front of the text.
+  const styleNote = `${PERSONA[who]} on a real phone call; relaxed, human and conversational, with natural rhythm and small natural pauses; not an announcer${lang === 'ar' ? '; Arabic with correct vowels and pronunciation' : ''}${pace}`
+  const bodyFor = (model) => model.startsWith('gemini-3.8')
+    ? JSON.stringify({ contents: [{ role: 'user', parts: [{ text: spoken, speech_metadata: { style: styleNote } }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { voice } } } })
+    : JSON.stringify({ contents: [{ parts: [{ text: `${lead}${spoken}` }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } })
   await ttsSlot()
   try {
     rounds: for (let round = 0; round < 2; round++) {
@@ -278,7 +280,7 @@ async function speakText(body) {
       let order = TTS_MODELS.filter((m, i) => TTS_MODELS.indexOf(m) === i && !(ttsSkip.get(m) > now))
       if (order.length === 0) order = TTS_MODELS.filter((m, i) => TTS_MODELS.indexOf(m) === i && ttsSkip.get(m) !== Infinity)
       for (const model of order) {
-        r = await fetch(`${GEMINI_API}/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' }, body: reqBody })
+        r = await fetch(`${GEMINI_API}/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' }, body: bodyFor(model) })
         if (r.ok) { lastTtsModel = model; break rounds }
         console.error(`TTS model ${model} answered ${r.status}`)
         if (r.status === 429) { busy = true; ttsSkip.set(model, Date.now() + 60000) }
