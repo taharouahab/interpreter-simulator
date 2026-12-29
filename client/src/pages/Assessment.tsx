@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
+import { getProfile } from '../lib/profile'
 import { getScenario, isRtl } from '../data/scenarios'
 import { loadSessions } from '../lib/storage'
 import { getTake } from '../lib/takes'
@@ -36,9 +38,23 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
   const proto = [session.protocol?.opening, session.protocol?.closing].filter((r) => !!r)
   const protoOk = proto.reduce((n, r) => n + (r?.checks.filter((c) => c.ok).length ?? 0), 0), protoAll = proto.reduce((n, r) => n + (r?.checks.length ?? 0), 0)
   const shown = a.segments.filter((s) => only === 'all' || s.accuracy < WEAK || s.terminology < WEAK)
+  const profile = getProfile()
+  // The browser's own "print" makes the PDF, so Arabic and French come out correctly without extra software.
+  const download = () => {
+    flushSync(() => setOnly('all'))
+    const title = document.title
+    document.title = `Interpreting report - ${session.scenarioTitle} - ${session.date.slice(0, 10)}`
+    window.addEventListener('afterprint', () => { document.title = title }, { once: true })
+    window.print()
+  }
   return (
-    <section className="section">
+    <section className="section report">
+      <div className="print-only report-head">
+        <strong>Interpreter Simulator · Practice session report</strong>
+        <div>Interpreter: {profile.name || '______________________'}{profile.id ? ` (ID ${profile.id})` : ''}{scenario ? ` · Language pair: ${scenario.pair.replace('-', ' → ')}` : ''}</div>
+      </div>
       <div className="section-heading"><div><div className="eyebrow">PERFORMANCE ASSESSMENT</div><h2>{session.scenarioTitle}</h2></div><span className="muted">{new Date(session.date).toLocaleString()}</span></div>
+      <div className="row no-print"><button className="ghost-button" onClick={download}>⬇ Download report (PDF)</button></div>
       <div className="lower-grid">
         <article className="panel score-card">
           <div className="big-score">{a.overall}<small>/100</small></div>
@@ -131,6 +147,11 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
           </article>
         )
       })}
+      <div className="print-only report-end">
+        <p><strong>Trainer / reviewer comments:</strong></p>
+        <div className="write-line" /><div className="write-line" /><div className="write-line" />
+        <p>This practice report was generated automatically. It is not a certification or an official assessment of competence.</p>
+      </div>
       <div className="row"><button className="primary-button" onClick={() => go({ page: 'simulation', scenarioId: session.scenarioId })}>Try again <span>→</span></button><button className="ghost-button" onClick={() => go({ page: 'library' })}>Other scenarios</button></div>
     </section>
   )

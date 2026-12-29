@@ -150,3 +150,20 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 @media (prefers-reduced-motion: reduce) { .answer-ringing { animation: ring-glow 2.4s ease-out infinite; } .ring-phone { animation: none; } }
 
 .primary-button.answer-ringing { border-radius: 999px; }
+
+/* Session report: what the page looks like when saved as PDF */
+.print-only { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  .print-only { display: block; }
+  .sidebar, .topbar, .mobile-nav, footer, .report .row:not(.issue-row), .report .chips, .report audio, .report .hear, .no-print { display: none !important; }
+  html, body, .app-shell, .main-content { display: block; background: #fff; margin: 0; padding: 0; min-height: 0; width: auto; max-width: none; }
+  .report { margin: 0; padding: 0; max-width: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .report .panel { box-shadow: none; break-inside: avoid; margin-bottom: 10px; }
+  .report .lower-grid { grid-template-columns: 1fr 2fr; gap: 10px; margin-bottom: 10px; }
+  .report h2.sub { break-after: avoid; }
+  .report-head { border-bottom: 2px solid #137f78; padding-bottom: 8px; margin-bottom: 14px; font-size: 12px; }
+  .report-head strong { display: block; font-size: 16px; color: #137f78; margin-bottom: 4px; }
+  .report-end { break-inside: avoid; font-size: 11px; margin-top: 14px; }
+  .write-line { border-bottom: 1px solid #999; height: 26px; }
+}
