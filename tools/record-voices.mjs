@@ -64,7 +64,8 @@ const ffmpeg = findFfmpeg()
 const todo = lines.filter((l) => !fresh.has(l.key) && (!only || l.lang === only))
 const todoKeys = new Set(todo.map((l) => l.key))
 const rank = new Map()
-const score = (s) => { const all = [...s.requester, ...s.other]; return (all.every(hasFile) ? 0 : 1000) + all.filter((k) => todoKeys.has(k)).length }
+const score = (s) => { const all = [...s.requester, ...s.other]; if (s.id.startsWith('comm-school')) return -1 // asked for first: the school meeting
+  return (all.every(hasFile) ? 0 : 1000) + all.filter((k) => todoKeys.has(k)).length }
 ;[...scenarios].sort((a, b) => score(a) - score(b)).forEach((s, i) => [...s.requester, ...s.other].forEach((k) => { if (!rank.has(k)) rank.set(k, i) }))
 const rankOf = (l) => rank.get(l.key) ?? 9999
 const groups = new Map()
