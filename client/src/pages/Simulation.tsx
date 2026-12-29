@@ -236,6 +236,16 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     return () => { done = true; clearTimeout(t); stop() }
   }, [stage, closeStep])
 
+  // While the call is ringing, the phone vibrates like a real incoming call (where the browser allows it).
+  useEffect(() => {
+    if (stage !== 'incoming' || !navigator.vibrate) return
+    let rings = 0
+    const ring = () => { if (++rings > 8) return clearInterval(timer); navigator.vibrate([400, 200, 400]) }
+    const timer = setInterval(ring, 2400)
+    ring()
+    return () => { clearInterval(timer); navigator.vibrate(0) }
+  }, [stage])
+
   const answerCall = () => {
     introDone.current = false
     clearTakes()
@@ -280,7 +290,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
               <small className="muted">Saved on this device and used to check your script.</small>
             </>
           )}
-          <div className="row"><button className="primary-button" onClick={answerCall}>📞 Answer the call <span>→</span></button></div>
+          <div className="row"><button className="primary-button answer-ringing" onClick={answerCall}><span className="ring-phone" aria-hidden="true">📞</span> Answer the call <span>→</span></button></div>
         </article>
       </section>
     )

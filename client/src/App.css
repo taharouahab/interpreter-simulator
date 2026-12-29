@@ -140,3 +140,11 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 
 .voice-role select{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border:1px solid #c9d3da;border-radius:8px;font:inherit;font-size:15px;background:#fff;color:inherit}
 .voice-role h3{margin:0 0 4px;font-size:15px}
+
+/* Incoming call: the answer bar shakes and glows like a ringing phone */
+.answer-ringing { width: 100%; justify-content: center; font-size: 15px; padding: 16px; animation: ring-shake 2.4s ease-in-out infinite, ring-glow 1.2s ease-out infinite; }
+.ring-phone { display: inline-block; animation: ring-phone 2.4s ease-in-out infinite; }
+@keyframes ring-shake { 0%, 36%, 100% { transform: translateX(0); } 4%, 12%, 20%, 28% { transform: translateX(-5px) rotate(-1deg); } 8%, 16%, 24%, 32% { transform: translateX(5px) rotate(1deg); } }
+@keyframes ring-phone { 0%, 36%, 100% { transform: rotate(0); } 4%, 12%, 20%, 28% { transform: rotate(-22deg); } 8%, 16%, 24%, 32% { transform: rotate(22deg); } }
+@keyframes ring-glow { from { box-shadow: 0 0 0 0 #137f7880; } to { box-shadow: 0 0 0 14px #137f7800; } }
+@media (prefers-reduced-motion: reduce) { .answer-ringing { animation: ring-glow 2.4s ease-out infinite; } .ring-phone { animation: none; } }
