@@ -142,9 +142,11 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
 .voice-role h3{margin:0 0 4px;font-size:15px}
 
 /* Incoming call: the answer bar shakes and glows like a ringing phone */
-.answer-ringing { width: 100%; justify-content: center; font-size: 15px; padding: 16px; animation: ring-shake 2.4s ease-in-out infinite, ring-glow 1.2s ease-out infinite; }
+.answer-ringing { width: 205px; max-width: 90%; min-height: 56px; justify-content: center; gap: 10px; margin: 0 auto; border-radius: 999px; font-size: 13px; padding: 17px 16px; animation: ring-shake 2.4s ease-in-out infinite, ring-glow 1.2s ease-out infinite; }
 .ring-phone { display: inline-block; animation: ring-phone 2.4s ease-in-out infinite; }
 @keyframes ring-shake { 0%, 36%, 100% { transform: translateX(0); } 4%, 12%, 20%, 28% { transform: translateX(-5px) rotate(-1deg); } 8%, 16%, 24%, 32% { transform: translateX(5px) rotate(1deg); } }
 @keyframes ring-phone { 0%, 36%, 100% { transform: rotate(0); } 4%, 12%, 20%, 28% { transform: rotate(-22deg); } 8%, 16%, 24%, 32% { transform: rotate(22deg); } }
 @keyframes ring-glow { from { box-shadow: 0 0 0 0 #137f7880; } to { box-shadow: 0 0 0 14px #137f7800; } }
 @media (prefers-reduced-motion: reduce) { .answer-ringing { animation: ring-glow 2.4s ease-out infinite; } .ring-phone { animation: none; } }
+
+.primary-button.answer-ringing { border-radius: 999px; }
