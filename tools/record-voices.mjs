@@ -11,7 +11,9 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const out = path.join(root, 'client', 'public', 'voices')
 const work = path.join(root, 'tools', '.batches') // raw recordings are kept here, so a failed cut never costs a second request
 const freshFile = path.join(root, 'tools', 'voices-fresh.json')
-const stateFile = path.join(work, 'state.json')
+// Kept next to the recordings so that it is saved with them: batch sizes that failed, and Arabic vowel marks already added.
+const stateFile = path.join(out, 'recorder-state.json')
+const pendDir = path.join(out, '_pending') // recordings that could not be cut yet (not listed by the app)
 
 for (const dir of [path.join(root, 'server'), root]) {
   try {
@@ -85,6 +87,18 @@ for (const items of groups.values()) {
   if (batch.length) queue.push(batch)
 }
 queue.sort((a, b) => rankOf(a[0]) - rankOf(b[0]))
+// Recordings kept from an earlier run are cut first: they cost no new voice request.
+const kept = new Map()
+for (const f of fs.existsSync(pendDir) ? fs.readdirSync(pendDir).filter((x) => x.endsWith('.json')) : []) {
+  const items = readJson(path.join(pendDir, f), []).map((k) => todo.find((l) => l.key === k))
+  const audio = path.join(pendDir, f.replace('.json', '.flac'))
+  if (items.length && items.every(Boolean) && fs.existsSync(audio)) kept.set(items, audio)
+  else { fs.rmSync(path.join(pendDir, f), { force: true }); fs.rmSync(audio, { force: true }) }
+}
+const waiting = new Set([...kept.keys()].flat().map((l) => l.key))
+const rest = queue.map((b) => b.filter((l) => !waiting.has(l.key))).filter((b) => b.length)
+queue.length = 0
+queue.push(...kept.keys(), ...rest)
 console.log(`${lines.length} lines in total, ${todo.length} still to record, about ${queue.length} voice requests (model: ${MODEL}).`)
 
 // Arabic vowel marks, one small text request for a whole batch. The words must stay exactly the same.
@@ -153,22 +167,36 @@ async function speak(items, spoken) {
   return null
 }
 
-// Cuts the recording at the pauses. Returns one [start, end] per line, or null if it cannot be sure which is which.
-function cut(wav, items) {
+// The quiet stretches of a recording.
+function pauses(wav, noise) {
   const dur = (fs.statSync(wav).size - 44) / 48000
+  const r = spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-i', wav, '-af', `silencedetect=n=${noise}dB:d=0.25`, '-f', 'null', '-'], { encoding: 'utf8' })
+  const sil = []
+  let from = null
+  for (const m of r.stderr.matchAll(/silence_(start|end): (-?[\d.]+)/g)) {
+    if (m[1] === 'start') from = Math.max(0, Number(m[2]))
+    else if (from !== null) { sil.push([from, Number(m[2])]); from = null }
+  }
+  if (from !== null) sil.push([from, dur])
+  let start = 0, end = dur
+  if (sil.length && sil[0][0] < 0.05) start = sil.shift()[1]
+  if (sil.length && sil[sil.length - 1][1] > dur - 0.05) end = sil.pop()[0]
+  return { sil, start, end, dur }
+}
+const spansFrom = (chosen, start, end) => [...chosen.map((s, i) => [i ? chosen[i - 1][1] : start, s[0]]), [chosen[chosen.length - 1][1], end]]
+// each piece must be about as long as its text suggests
+function fits(spans, items, lo, hi, slack) {
+  const total = spans.reduce((n, [a, b]) => n + b - a, 0)
+  const weight = items.map((l) => l.text.length + 6)
+  const sum = weight.reduce((n, w) => n + w, 0)
+  return spans.every(([a, b], i) => { const exp = total * weight[i] / sum; return b - a > 0.3 && (((b - a) / exp >= lo && (b - a) / exp <= hi) || Math.abs(b - a - exp) < slack) })
+}
+
+// Cuts the recording at the long pauses. Returns one [start, end] per line, or null if it cannot be sure which is which.
+function cut(wav, items) {
   const want = items.length
   for (const noise of [-42, -36, -50]) {
-    const r = spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-i', wav, '-af', `silencedetect=n=${noise}dB:d=0.25`, '-f', 'null', '-'], { encoding: 'utf8' })
-    const sil = []
-    let from = null
-    for (const m of r.stderr.matchAll(/silence_(start|end): (-?[\d.]+)/g)) {
-      if (m[1] === 'start') from = Math.max(0, Number(m[2]))
-      else if (from !== null) { sil.push([from, Number(m[2])]); from = null }
-    }
-    if (from !== null) sil.push([from, dur])
-    let start = 0, end = dur
-    if (sil.length && sil[0][0] < 0.05) start = sil.shift()[1]
-    if (sil.length && sil[sil.length - 1][1] > dur - 0.05) end = sil.pop()[0]
+    const { sil, start, end } = pauses(wav, noise)
     if (end - start < 0.3) continue
     if (want === 1) return [[start, end]]
     const bySize = [...sil].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))
@@ -177,17 +205,75 @@ function cut(wav, items) {
     const shortest = Math.min(...chosen.map((s) => s[1] - s[0]))
     const other = bySize.length > want - 1 ? bySize[want - 1][1] - bySize[want - 1][0] : 0
     if (shortest < 0.7) continue
-    const spans = chosen.map((s, i) => [i ? chosen[i - 1][1] : start, s[0]])
-    spans.push([chosen[chosen.length - 1][1], end])
-    // each piece must be about as long as its text suggests
-    const total = spans.reduce((n, [a, b]) => n + b - a, 0)
-    const weight = items.map((l) => l.text.length + 6)
-    const sum = weight.reduce((n, w) => n + w, 0)
-    const fits = (lo, hi, slack) => spans.every(([a, b], i) => { const exp = total * weight[i] / sum; return b - a > 0.3 && (((b - a) / exp >= lo && (b - a) / exp <= hi) || Math.abs(b - a - exp) < slack) })
-    const clear = shortest >= other * 1.25
-    if (clear ? fits(0.55, 1.8, 1.2) : fits(0.75, 1.35, 0.6)) return spans
+    const spans = spansFrom(chosen, start, end)
+    if (shortest >= other * 1.25 ? fits(spans, items, 0.55, 1.8, 1.2) : fits(spans, items, 0.75, 1.35, 0.6)) return spans
   }
   return null
+}
+
+// When the pauses alone are not clear, a text model listens and says when each line starts; the cut is then made at the nearest pause.
+// Returns the pieces, null if that did not work, or 'unavailable' if no model could be asked.
+async function locate(wav, items) {
+  const mp3 = wav + '.listen.mp3'
+  if (spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', wav, '-b:a', '64k', mp3]).status !== 0) return 'unavailable'
+  const data = fs.readFileSync(mp3).toString('base64')
+  fs.rmSync(mp3, { force: true })
+  const prompt = `This recording is one speaker reading the ${items.length} numbered lines below, in order, with a pause between lines. For each line, give the moment the speaker starts saying it, in seconds from the beginning (for example 75.4, not 1:15). Reply with only a JSON array of ${items.length} numbers. If any line is missing, cut off or not spoken, reply with [].\n\n${items.map((l, i) => `${i + 1}. ${l.text.replace(/\n/g, ' ')}`).join('\n')}`
+  let times = null, asked = false
+  for (const model of [...new Set([process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite'].filter(Boolean))]) {
+    try {
+      const r = await fetch(`${API}/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': KEY, 'content-type': 'application/json' }, signal: AbortSignal.timeout(90000), body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/mp3', data } }, { text: prompt }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) })
+      if (!r.ok) { console.log(`  (listening model ${model} answered ${r.status})`); continue }
+      asked = true
+      const text = (await r.json()).candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
+      times = JSON.parse(/\[[\s\S]*\]/.exec(text)?.[0] ?? 'null')
+      break
+    } catch { /* try the next model */ }
+  }
+  if (!asked) return 'unavailable'
+  if (!Array.isArray(times) || times.length !== items.length || !times.every((t, i) => typeof t === 'number' && (!i || t > times[i - 1]))) return null
+  for (const noise of [-42, -36, -50]) {
+    const { sil, start, end } = pauses(wav, noise)
+    const chosen = []
+    let next = 0
+    for (let i = 1; i < items.length; i++) {
+      let best = -1, score = Infinity
+      for (let k = next; k < sil.length; k++) {
+        const off = Math.abs(sil[k][1] - times[i])
+        const sc = off - 0.6 * Math.min(sil[k][1] - sil[k][0], 2)
+        if (off <= 2.5 && sc < score) { best = k; score = sc }
+      }
+      if (best < 0) break
+      chosen.push(sil[best]); next = best + 1
+    }
+    if (chosen.length !== items.length - 1) continue
+    const spans = spansFrom(chosen, start, end)
+    if (fits(spans, items, 0.65, 1.5, 0.8)) return spans
+  }
+  return null
+}
+
+// A second listen: is each piece exactly its own line? Returns one true/false per line, or 'unavailable'.
+async function verify(wav, items, spans) {
+  const parts = []
+  for (let i = 0; i < items.length; i++) {
+    const [a, b] = spans[i]
+    const clip = `${wav}.${i}.mp3`
+    const from = Math.max(0, a - 0.12)
+    if (spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-ss', from.toFixed(3), '-t', (b + 0.2 - from).toFixed(3), '-i', wav, '-b:a', '64k', clip]).status !== 0) return 'unavailable'
+    parts.push({ text: `Clip ${i + 1} should say: ${items[i].text.replace(/\n/g, ' ')}` }, { inlineData: { mimeType: 'audio/mp3', data: fs.readFileSync(clip).toString('base64') } })
+    fs.rmSync(clip, { force: true })
+  }
+  parts.push({ text: `For each of the ${items.length} clips, answer true only if it says its whole line from the first word to the last, with no words missing and nothing from another line. Reply with only a JSON array of ${items.length} values, true or false.` })
+  for (const model of [...new Set([process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite'].filter(Boolean))]) {
+    try {
+      const r = await fetch(`${API}/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': KEY, 'content-type': 'application/json' }, signal: AbortSignal.timeout(90000), body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) })
+      if (!r.ok) { console.log(`  (listening model ${model} answered ${r.status})`); continue }
+      const got = JSON.parse(/\[[\s\S]*\]/.exec((await r.json()).candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '')?.[0] ?? 'null')
+      return Array.isArray(got) && got.length === items.length ? got.map((x) => x === true) : items.map(() => false)
+    } catch { /* try the next model */ }
+  }
+  return 'unavailable'
 }
 
 function save(wav, items, spans) {
@@ -205,7 +291,7 @@ function save(wav, items, spans) {
   saveFresh()
 }
 
-let made = 0
+let made = 0, deaf = 0
 function summary() {
   const full = scenarios.filter((s) => [...s.requester, ...s.other].every((k) => fresh.has(k))).length
   console.log(`\nRecorded ${made} lines in this run. ${lines.filter((l) => !fresh.has(l.key)).length} still to do. ${full} of ${scenarios.length} scenarios have the new voice on every line.`)
@@ -215,7 +301,10 @@ while (queue.length) {
   const items = queue.shift()
   const id = crypto.createHash('sha1').update(MODEL + items.map((l) => l.key).join()).digest('hex').slice(0, 16)
   const wav = path.join(work, id + '.wav')
+  const pend = path.join(pendDir, id + '.flac')
   console.log(`\n${items[0].lang} ${items[0].who}: ${items.length} line(s), "${items[0].text.slice(0, 40)}..."`)
+  const old = kept.get(items)
+  if (old) spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', old, '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', wav])
   if (!fs.existsSync(wav)) {
     let spoken = items.map((l) => l.text)
     if (items[0].lang === 'ar') {
@@ -226,8 +315,37 @@ while (queue.length) {
     if (!audio) continue
     fs.writeFileSync(wav, audio)
   }
-  const spans = cut(wav, items)
-  if (spans) { save(wav, items, spans); made += items.length; console.log(`  ✓ saved ${items.length}`); continue }
+  let spans = cut(wav, items)
+  let checked = null // only set when the cut was found by listening
+  if (!spans && items.length > 1) {
+    const found = pauses(wav, -42).sil.map(([a, b]) => b - a).sort((a, b) => b - a).slice(0, items.length + 3)
+    console.log(`  Pauses alone are not clear (need ${items.length - 1}; longest found, in seconds: ${found.map((n) => n.toFixed(1)).join(' ')}). Asking a model to listen...`)
+    spans = await locate(wav, items)
+    if (spans && spans !== 'unavailable') checked = await verify(wav, items, spans)
+    if (spans === 'unavailable' || checked === 'unavailable') {
+      fs.mkdirSync(pendDir, { recursive: true })
+      if (spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', wav, pend]).status === 0) fs.writeFileSync(path.join(pendDir, id + '.json'), JSON.stringify(items.map((l) => l.key)))
+      console.log('  No model could listen just now. The recording is kept and will be cut on the next run.')
+      if (++deaf >= 2) stop('The listening model is not available right now. The next run will carry on.')
+      continue
+    }
+  }
+  if (old) { fs.rmSync(old, { force: true }); fs.rmSync(old.replace('.flac', '.json'), { force: true }) }
+  if (spans) {
+    const good = items.map((_, i) => !checked || checked[i])
+    const passed = items.filter((_, i) => good[i])
+    if (passed.length) { save(wav, passed, spans.filter((_, i) => good[i])); made += passed.length; console.log(`  ✓ saved ${passed.length}${checked ? ' (checked by listening)' : ''}`) }
+    const failed = items.filter((_, i) => !good[i])
+    if (failed.length) {
+      console.log(`  ${failed.length} did not pass the check; they will be recorded again in a smaller group.`)
+      const size = Math.max(1, Math.min(failed.length, Math.ceil(items.length / 2)))
+      for (const l of failed) state.max[l.key] = size
+      saveState()
+      for (let i = 0; i < failed.length; i += size) queue.push(failed.slice(i, i + size))
+      fs.rmSync(wav, { force: true })
+    }
+    continue
+  }
   if (items.length === 1) { fs.rmSync(wav, { force: true }); console.log('  The recording was silent; left for the next run.'); continue }
   const half = Math.ceil(items.length / 2)
   console.log(`  Could not tell the lines apart safely; nothing saved. Trying again in groups of ${half}.`)
