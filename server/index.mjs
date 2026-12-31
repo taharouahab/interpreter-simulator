@@ -151,8 +151,14 @@ async function generate(body) {
   const level = LEVELS[body.level] ? body.level : 'Intermediate'
   const topic = clean(body.topic).slice(0, 200)
   const segments = Math.min(6, Math.max(3, Number(body.segments) || 4))
-  const raw = await callModel(generatePrompt({ pair, domain, level, topic, segments }))
-  return { pair, domain, level, ...validateScenario(raw) }
+  const prompt = generatePrompt({ pair, domain, level, topic, segments })
+  // The other party must answer every turn. The model sometimes leaves the replies out, so ask once more before giving up.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const made = validateScenario(await callModel(prompt))
+    if (made.segments.every((s, i, all) => s.back || all[i + 1]?.back)) return { pair, domain, level, ...made }
+    console.error('Generated scenario had turns without a reply')
+  }
+  throw new Error('The model left out the other party\'s replies')
 }
 
 
