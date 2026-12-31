@@ -1,7 +1,7 @@
 import { authHeaders, getDemo } from '../lib/auth'
 import { useState } from 'react'
 import { domains, domainName, pairLangs, pairs, scenarios } from '../data/scenarios'
-import { loadGenerated, saveGenerated } from '../lib/storage'
+import { loadGenerated, loadSessions, saveGenerated } from '../lib/storage'
 import type { DomainId, PairId, Scenario } from '../types'
 import type { Route } from '../App'
 
@@ -20,7 +20,7 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
   const list = [...generated, ...scenarios].filter((s) => s.pair === pair && (filter === 'all' || s.domain === filter))
 
   const generate = async () => {
-    setBusy(true); setError('')
+    setBusy(true); setError(''); setFailed('')
     try {
       const res = await fetch('/api/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
@@ -42,6 +42,33 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
     } catch (e) {
       setError(e instanceof Error && e.name !== 'TimeoutError' && e.name !== 'TypeError' ? e.message : 'Could not reach the AI server. Start it with: bash start.sh')
     } finally { setBusy(false) }
+  }
+
+  // For a scenario where only one side speaks: ask the AI for the other party's answers and save a two-way copy.
+  const [adding, setAdding] = useState('')
+  const [failed, setFailed] = useState('')
+  const addReplies = async (s: Scenario) => {
+    setAdding(s.id); setError(''); setFailed('')
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ pair: s.pair, repliesFor: s.segments.map(({ speaker, text }) => ({ speaker, text })) }),
+        signal: AbortSignal.timeout(60000),
+      })
+      if (res.status === 401) throw new Error(getDemo() ? 'Adding replies is part of full access.' : 'Wrong or missing password. Enter it with the lock button at the top.')
+      if (res.status === 429) throw new Error('Daily AI limit reached. Try again tomorrow.')
+      const g = res.ok ? ((await res.json()) as { context?: string; replies?: Scenario['segments'] }) : {}
+      if (g.replies?.length !== s.segments.length) throw new Error('The AI could not add the replies right now. Please try again.')
+      const sc: Scenario = { ...s, id: 'gen-' + Date.now(), context: g.context || s.context, segments: s.segments.flatMap((line, i) => [line, g.replies![i]]) }
+      // Keep the old copy if a saved report still refers to it.
+      const used = loadSessions().some((x) => x.scenarioId === s.id)
+      const next = [sc, ...loadGenerated().filter((x) => used || x.id !== s.id)]
+      saveGenerated(next); setGenerated(next)
+      go({ page: 'simulation', scenarioId: sc.id })
+    } catch (e) {
+      setFailed(s.id)
+      setError(e instanceof Error && e.name !== 'TimeoutError' && e.name !== 'TypeError' ? e.message : 'Could not reach the AI server. Please try again.')
+    } finally { setAdding('') }
   }
 
   const remove = (id: string) => { const next = generated.filter((s) => s.id !== id); saveGenerated(next); setGenerated(next) }
@@ -73,7 +100,7 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
           <input value={topic} maxLength={200} placeholder="e.g. asthma attack, tenant eviction, scaffolding inspection" onChange={(e) => setTopic(e.target.value)} />
         </label>
         <button className="primary-button" onClick={generate} disabled={busy}>{busy ? 'Generating…' : 'Generate & start'} <span>→</span></button>
-        {error && <small className="warn">{error}</small>}
+        {error && !failed && <small className="warn">{error}</small>}
       </article>
 
       <div className="scenario-list">
@@ -85,8 +112,10 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
             <div className="meta"><span>{s.pair.replace('-', ' → ')}</span><span>{s.segments.length} segments</span></div>
             <div className="row tight">
               <button className="primary-button" onClick={() => go({ page: 'simulation', scenarioId: s.id })}>Start simulation <span>→</span></button>
+              {s.generated && !s.segments.some((x) => x.back) && <button className="ghost-button" onClick={() => addReplies(s)} disabled={adding !== ''}>{adding === s.id ? 'Adding…' : '+ Add replies'}</button>}
               {s.generated && <button className="ghost-button" onClick={() => remove(s.id)}>Remove</button>}
             </div>
+            {error && failed === s.id && <small className="warn">{error}</small>}
           </article>
         ))}
       </div>
