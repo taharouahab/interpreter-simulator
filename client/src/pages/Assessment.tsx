@@ -106,7 +106,7 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
           {([['Opening script', session.protocol.opening], ['Closing script', session.protocol.closing]] as const).map(([title, r]) => r && (
             <div className="protocol-block" key={title}>
               <strong>{title} · {r.checks.filter((c) => c.ok).length}/{r.checks.length}</strong>
-              {r.text && <blockquote>{r.text}</blockquote>}
+              {r.text && <blockquote className="mixed-text">{r.text}</blockquote>}
               {(title === 'Opening script' ? [['opening', 'Hear yourself']] : [['ask', 'Hear yourself: your question'], ['closing', 'Hear yourself: your goodbye']] as const).map(([k, l]) => { const u = getTake(k as 'opening' | 'closing' | 'ask'); return u ? <div className="hear" key={k}><small className="muted">{l}</small><audio controls src={u} /></div> : null })}
               <ul>{r.checks.map((c) => <li key={c.id} className={c.ok ? 'ok' : 'miss'}><span aria-hidden>{c.ok ? '✓' : '✗'}</span> {c.label}</li>)}</ul>
             </div>

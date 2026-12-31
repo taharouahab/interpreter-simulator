@@ -197,14 +197,19 @@ async function generate(body) {
 
 
 // ---- Speech to text for the opening/closing scripts (Gemini only; audio is never stored) ----
+const SPOKEN = { en: 'English', fr: 'French', ar: 'Arabic' }
 async function transcribe(body) {
+  const langs = (Array.isArray(body.langs) ? body.langs : []).map((l) => SPOKEN[l]).filter(Boolean).slice(0, 2)
+  const ask = langs.length === 2
+    ? `In this recording one person speaks ${langs[0]} and then ${langs[1]}. Transcribe all of it exactly as spoken, each language in its own script and without translating, with normal punctuation. Start a new line where the language changes. Return only the transcript text, nothing else. If there is no speech, return an empty string.`
+    : 'Transcribe this English speech exactly as spoken, with normal punctuation. Return only the transcript text, nothing else. If there is no speech, return an empty string.'
   const data = String(body.audio ?? '')
   if (data.length < 200 || !/^[A-Za-z0-9+/=]+$/.test(data)) return { code: 400, body: { error: 'bad audio' } }
   const r = await gfetch({
     method: 'POST',
     headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'audio/wav', data } }, { text: 'Transcribe this English speech exactly as spoken, with normal punctuation. Return only the transcript text, nothing else. If there is no speech, return an empty string.' }] }],
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'audio/wav', data } }, { text: ask }] }],
       generationConfig: { temperature: 0 },
     }),
   })
@@ -506,7 +511,7 @@ http.createServer(async (req, res) => {
     if (PROVIDER !== 'gemini') return send(503, { error: 'transcription needs Gemini' })
     if (!g.demo && overLimit(req)) return send(429, { error: 'daily limit reached' })
     let raw = ''
-    for await (const chunk of req) { raw += chunk; if (raw.length > 2_500_000) return send(413, { error: 'too large' }) }
+    for await (const chunk of req) { raw += chunk; if (raw.length > 4_000_000) return send(413, { error: 'too large' }) }
     try { const out = await transcribe(JSON.parse(raw)); return send(out.code, out.body) } catch (e) { console.error('transcribe failed:', String(e.message ?? e)); return send(500, { error: 'transcription failed' }) }
   }
   if (req.method === 'POST' && req.url === '/api/speak') {

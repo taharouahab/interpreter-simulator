@@ -7,7 +7,7 @@ import { canListen, canSpeak, lacksVoice, listen, prepareVoices, speakNice, voic
 import type { Mood } from '../lib/speech'
 import { clipUrl, lineKey, loadRecordings } from '../lib/recorded'
 import { requesterWho } from '../data/speakers'
-import { askExample, checkClosing, checkOpening, closingExample, openingExample } from '../lib/protocol'
+import { askExample, checkClosing, checkBothLanguages, closingExample, openingExample, speechLangName, type SpeechLang } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
 import { getSync, syncNow } from '../lib/sync'
@@ -252,9 +252,10 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     setProtocolOn(protocolOn)
     if (protocolOn) { setProfile(profile); setStage('opening') } else { autoRef.current = true; setStage('segments') }
   }
+  const openLangs: [SpeechLang, SpeechLang] = [scenario.sourceLang.slice(0, 2) as SpeechLang, scenario.targetLang.slice(0, 2) as SpeechLang]
   const startCall = (said?: Promise<string>) => {
     stopListen.current(); setRecording(false)
-    if (protocolOn) openingP.current = (said ?? Promise.resolve(openText)).then((t) => checkOpening(t, scenario.pair, profile))
+    if (protocolOn) openingP.current = (said ?? Promise.resolve(openText)).then((t) => checkBothLanguages(t, openLangs, scenario.pair, profile))
     autoRef.current = true
     setStage('segments')
   }
@@ -302,9 +303,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Opening script</span></div>
         <div className="progress-bar"><div style={{ width: '0%' }} /></div>
         <article className="panel stage">
-          <p>You have answered the call. Greet the caller and introduce yourself the way you do at the start of a call, in English.</p>
+          <p>Both people are on the line. Introduce yourself to the {requesterName.toLowerCase()} in {speechLangName[openLangs[0]]}, then go straight on in {speechLangName[openLangs[1]]} for the {(scenario.segments.find((g) => g.back)?.speaker ?? 'other party').toLowerCase()}. It is one recording.</p>
           <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-          <ScriptRecorder kind="opening" id="open-script" value={openText} onChange={setOpenText} placeholder="Thank you for calling…" example={openingExample(scenario.pair, profile)} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
+          <ScriptRecorder kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} placeholder="Thank you for calling…" example={openLangs.map((l) => openingExample(scenario.pair, profile, l)).join('\n')} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => startCall()} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>

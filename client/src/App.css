@@ -167,3 +167,6 @@ textarea[dir='rtl'] { font-size: 17px; line-height: 1.8; }
   .report-end { break-inside: avoid; font-size: 11px; margin-top: 14px; }
   .write-line { border-bottom: 1px solid #999; height: 26px; }
 }
+
+/* One script in two languages: every line takes its own direction. */
+.mixed-text{white-space:pre-line;unicode-bidi:plaintext;text-align:start}

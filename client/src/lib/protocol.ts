@@ -9,24 +9,86 @@ const LANGS: Record<PairId, { names: string[]; label: string }> = {
   'FR-AR': { names: ['arabic', 'french'], label: 'Arabic' },
 }
 
-export function openingExample(pair: PairId, p: Profile): string {
+export type SpeechLang = 'en' | 'fr' | 'ar'
+export const speechLangName: Record<SpeechLang, string> = { en: 'English', fr: 'French', ar: 'Arabic' }
+
+/** The introduction is given twice: once to each party, in that party's language. */
+export function openingExample(pair: PairId, p: Profile, lang: SpeechLang = 'en'): string {
+  const arabic = pair !== 'EN-FR'
+  if (lang === 'fr') return `Bonjour. Je m'appelle ${p.name || '[votre nom]'}, votre interprète ${arabic ? 'arabe' : 'français'}, identifiant ${p.id || '[votre identifiant]'}. Tout ce qui sera dit sera interprété et restera confidentiel.`
+  if (lang === 'ar') return `مرحباً. اسمي ${p.name || '[اسمك]'}، وأنا مترجمكم للغة العربية، رقم التعريف ${p.id || '[رقمك]'}. سأترجم كل ما يقال، وسيبقى كل شيء سرياً.`
   return `Thank you for calling. This is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter, ID ${p.id || '[your ID]'}. Everything said will be interpreted and kept confidential.`
 }
 export const askExample = 'Is there anything else the interpreter can assist you with?'
 export const closingExample = 'Thank you for choosing our services. I have been glad to assist you. Have a nice day.'
 
-export function checkOpening(text: string, pair: PairId, p: Profile): ProtocolResult {
-  const t = clean(text)
-  const name = clean(p.name), id = clean(p.id).replace(/\s/g, '')
+const cleanArabic = (s: string) => s.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+
+export function checkOpening(text: string, pair: PairId, p: Profile, lang: SpeechLang = 'en'): ProtocolResult {
+  const norm = lang === 'ar' ? cleanArabic : clean
+  const t = norm(text)
+  const name = norm(p.name), id = norm(p.id).replace(/\s/g, '')
   const noSpaces = t.replace(/\s/g, '')
+  const hasId = id !== '' && noSpaces.includes(id)
+  // In French and Arabic the transcript may spell your name differently, so a clear "my name is" also counts.
+  const nameParts = name.split(' ').filter((w) => w.length >= 3)
+  const ok = lang === 'fr' ? {
+    greeting: /\b(bonjour|bonsoir|merci|salut|bienvenue)\b/.test(t),
+    name: nameParts.some((w) => t.includes(w)) || /\b(je m appelle|mon nom est) [a-z]{2,}/.test(t),
+    language: /interpr/.test(t) && /(francais|anglais|arabe)/.test(t),
+    id: id ? hasId || /\b(identifiant|matricule|badge|numero)\b/.test(t) : /\b(identifiant|matricule|badge)\b|\b\d{3,}\b/.test(t),
+    confidential: /confidenti/.test(t),
+  } : lang === 'ar' ? {
+    greeting: /(مرحبا|اهلا|السلام عليكم|صباح الخير|مساء الخير|شكرا)/.test(t),
+    name: nameParts.some((w) => t.includes(w)) || /(اسمي|معك|معكم) \S{2,}/.test(t),
+    language: /(مترجم|ترجمان|اترجم)/.test(t) && /(عربي|فرنسي|انجليزي)/.test(t),
+    id: id ? hasId || /(رقم|تعريف)/.test(t) : /(رقم|تعريف)|\d{3,}/.test(t),
+    confidential: /(سري|خصوصيه)/.test(t),
+  } : {
+    greeting: /\b(thank|thanks|hello|hi|good morning|good afternoon|good evening|welcome)\b/.test(t),
+    name: name ? t.includes(name) : /\b(this is|my name is|i am|im)\s+[a-z]{2,}/.test(t),
+    language: LANGS[pair].names.some((n) => t.includes(n)) && /interpret/.test(t),
+    id: id ? hasId : /\b(id|identification|badge)\b|\b\d{3,}\b/.test(t),
+    confidential: /confidential/.test(t),
+  }
   const checks = [
-    { id: 'greeting', label: 'Greets and thanks the caller', ok: /\b(thank|thanks|hello|hi|good morning|good afternoon|good evening|welcome)\b/.test(t) },
-    { id: 'name', label: 'States your name', ok: name ? t.includes(name) : /\b(this is|my name is|i am|im)\s+[a-z]{2,}/.test(t) },
-    { id: 'language', label: `Says your language (${LANGS[pair].label}) and that you are the interpreter`, ok: LANGS[pair].names.some((n) => t.includes(n)) && /interpret/.test(t) },
-    { id: 'id', label: 'Gives your interpreter ID', ok: id ? noSpaces.includes(id) : /\b(id|identification|badge)\b|\b\d{3,}\b/.test(t) },
-    { id: 'confidential', label: 'Says everything is interpreted and kept confidential', ok: /confidential/.test(t) },
+    { id: 'greeting', label: 'Greets the listener', ok: ok.greeting },
+    { id: 'name', label: 'States your name', ok: ok.name },
+    { id: 'language', label: 'Says your language and that you are the interpreter', ok: ok.language },
+    { id: 'id', label: 'Gives your interpreter ID', ok: ok.id },
+    { id: 'confidential', label: 'Says everything is interpreted and kept confidential', ok: ok.confidential },
   ]
   return { text: text.trim(), checks }
+}
+
+const FRENCH_WORDS = /\b(bonjour|bonsoir|je|suis|votre|merci|interprete|tout|sera|et|restera|confidentiel|identifiant|mon|nom|est|appelle|vais|ce|qui|madame|monsieur)\b/g
+const ENGLISH_WORDS = /\b(i|am|this|is|your|thank|thanks|you|will|be|and|said|everything|hello|hi|good|my|name|for|calling|interpreter|kept|the)\b/g
+
+/** Sorts the sentences of one continuous introduction by the language they are in. */
+function splitByLanguage(text: string, [a, b]: [SpeechLang, SpeechLang]): Partial<Record<SpeechLang, string>> {
+  const parts: Partial<Record<SpeechLang, string>> = {}
+  let current = a
+  for (const sentence of text.split(/(?<=[.!?؟])\s+|\n+/).filter((x) => x.trim())) {
+    if (/[\u0600-\u06FF]/.test(sentence)) current = b === 'ar' ? b : a
+    else if (b === 'ar') current = a
+    else {
+      const t = clean(sentence)
+      const fr = t.match(FRENCH_WORDS)?.length ?? 0, en = t.match(ENGLISH_WORDS)?.length ?? 0
+      if (fr !== en) current = fr > en ? 'fr' : 'en'
+    }
+    parts[current] = `${parts[current] ?? ''} ${sentence}`.trim()
+  }
+  return parts
+}
+
+/** The interpreter introduces himself in both languages in one go; each language is marked separately. */
+export function checkBothLanguages(text: string, langs: [SpeechLang, SpeechLang], pair: PairId, p: Profile): ProtocolResult {
+  const parts = splitByLanguage(text, langs)
+  return {
+    text: text.trim(),
+    checks: langs.flatMap((lang) => checkOpening(parts[lang] ?? '', pair, p, lang).checks.map((c) => ({ ...c, id: `${lang}-${c.id}`, label: `${speechLangName[lang]}: ${c.label}` }))),
+  }
 }
 
 export function checkClosing(text: string): ProtocolResult {

@@ -4,10 +4,10 @@ import { canRecord, startRecording, toWavBase64 } from '../lib/recorder'
 import { canListen, listen } from '../lib/speech'
 import { setTake, type TakeKind } from '../lib/takes'
 
-interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: Promise<string>) => void }
+interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: Promise<string>) => void; bilingual?: ('en' | 'fr' | 'ar')[] }
 
 /** Record your own voice, hear it back, and get an editable transcript for the protocol checklist. */
-export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', kind, auto = false, onAuto }: Props) {
+export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', kind, auto = false, onAuto, bilingual }: Props) {
   const [recording, setRecording] = useState(false)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -16,7 +16,8 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const stop = useRef<() => void>(() => {})
   const urlRef = useRef('')
   const startedRef = useRef(false)
-  const quietMs = 1800 // how long you must be quiet before your script counts as finished
+  // How long you must be quiet before your script counts as finished. Longer when you switch language in the middle.
+  const quietMs = bilingual ? 3500 : 1800
   const audioEl = useRef<HTMLAudioElement>(null)
   const typeRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const listening = useRef(false)
@@ -52,7 +53,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
     let result = ''
     try {
       const audio = await toWavBase64(blob)
-      const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ audio }), signal: AbortSignal.timeout(30000) })
+      const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ audio, langs: bilingual }), signal: AbortSignal.timeout(45000) })
       if (res.status === 401) setMsg('Unlock AI (lock button at the top) to transcribe automatically, or type what you said below.')
       else if (res.status === 429) setMsg('Daily AI limit reached. Type what you said below.')
       else if (!res.ok) setMsg('Could not transcribe this time. Type what you said below.')
@@ -74,7 +75,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
         // Hands-free: the call moves on the moment your voice ends; the transcript finishes in the background.
         const pending = transcribe(rec.blob)
         if (autoRef.current) go(pending)
-      }, 40000, auto ? quietMs : 0)
+      }, bilingual ? 75000 : 40000, auto ? quietMs : 0)
       setRecording(true)
     } catch { setMsg('Microphone not available. Allow microphone access in your browser, or type your script.') }
   }
@@ -111,13 +112,13 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
       <div className="row">
         <button className="ghost-button" onClick={() => setShowExample(!showExample)}>{showExample ? 'Hide example' : 'Show example'}</button>
       </div>
-      {showExample && <blockquote>{example}</blockquote>}
+      {showExample && <blockquote className="mixed-text">{example}</blockquote>}
       {url && <div className="hear"><small className="muted">Hear yourself</small><audio controls src={url} ref={audioEl} onPlay={() => { listening.current = true }} onPause={() => { listening.current = false }} onEnded={() => { listening.current = false }} /></div>}
       {busy && <small className="muted" role="status">Transcribing…</small>}
       {holding && <div className="row"><small className="muted" role="status">Connecting you to the call in a moment. Play your recording and read the transcript if you like.</small><button className="ghost-button" onClick={stayHere}>Stay here</button></div>}
       {msg && <small className="muted" role="status">{msg}</small>}
       <label className="field-label" htmlFor={id}>Transcript (you can edit it)</label>
-      <textarea id={id} rows={3} lang="en" value={value} placeholder={placeholder} disabled={disabled} enterKeyHint="send"
+      <textarea id={id} rows={bilingual ? 8 : 3} className={bilingual ? 'mixed-text' : undefined} lang={bilingual ? undefined : 'en'} value={value} placeholder={placeholder} disabled={disabled} enterKeyHint="send"
         onChange={(e) => {
           onChange(e.target.value)
           clearTimeout(typeRef.current)
