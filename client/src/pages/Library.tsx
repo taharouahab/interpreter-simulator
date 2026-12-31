@@ -25,7 +25,7 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
       const res = await fetch('/api/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ pair, domain: genDomain, level, topic, segments: level === 'Beginner' ? 3 : 4 }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(120000),
       })
       if (res.status === 401) throw new Error(getDemo() ? 'Creating new scenarios is part of full access. Use Request access at the top to ask for it.' : 'Wrong or missing password. Enter it with the lock button at the top.')
       if (res.status === 429) throw new Error('Daily AI limit reached. Try again tomorrow.')
@@ -40,7 +40,7 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
       saveGenerated(next); setGenerated(next)
       go({ page: 'simulation', scenarioId: sc.id })
     } catch (e) {
-      setError(e instanceof Error && e.name !== 'TimeoutError' && e.name !== 'TypeError' ? e.message : 'Could not reach the AI server. Start it with: bash start.sh')
+      setError(e instanceof Error && e.name !== 'TimeoutError' && e.name !== 'TypeError' ? e.message : 'Could not reach the AI server. Check your connection and try again.')
     } finally { setBusy(false) }
   }
 
@@ -53,7 +53,7 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
       const res = await fetch('/api/generate', {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ pair: s.pair, repliesFor: s.segments.map(({ speaker, text }) => ({ speaker, text })) }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(120000),
       })
       if (res.status === 401) throw new Error(getDemo() ? 'Adding replies is part of full access.' : 'Wrong or missing password. Enter it with the lock button at the top.')
       if (res.status === 429) throw new Error('Daily AI limit reached. Try again tomorrow.')
@@ -99,7 +99,7 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
         <label className="gen-topic">Topic (optional)
           <input value={topic} maxLength={200} placeholder="e.g. asthma attack, tenant eviction, scaffolding inspection" onChange={(e) => setTopic(e.target.value)} />
         </label>
-        <button className="primary-button" onClick={generate} disabled={busy}>{busy ? 'Generating…' : 'Generate & start'} <span>→</span></button>
+        <button className="primary-button" onClick={generate} disabled={busy}>{busy ? 'Generating… this can take a minute' : 'Generate & start'} <span>→</span></button>
         {error && !failed && <small className="warn">{error}</small>}
       </article>
 

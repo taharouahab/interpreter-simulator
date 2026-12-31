@@ -67,6 +67,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [stage, setStage] = useState<Stage>('incoming')
   const [profile, setProfileState] = useState(getProfile)
   const [openText, setOpenText] = useState('')
+  // During the introduction: has the interpreter moved on from the requester to the other party?
+  const [onSecond, setOnSecond] = useState(false)
   const [closeText, setCloseText] = useState('')
   const [askText, setAskText] = useState('')
   const [closeStep, setCloseStep] = useState<'ask' | 'reply' | 'end'>('ask')
@@ -248,6 +250,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
   const answerCall = () => {
     introDone.current = false
+    setOnSecond(false)
     clearTakes()
     setProtocolOn(protocolOn)
     if (protocolOn) { setProfile(profile); setStage('opening') } else { autoRef.current = true; setStage('segments') }
@@ -303,9 +306,22 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Opening script</span></div>
         <div className="progress-bar"><div style={{ width: '0%' }} /></div>
         <article className="panel stage">
-          <p>Both people are on the line. Introduce yourself to the {requesterName.toLowerCase()} in {speechLangName[openLangs[0]]}, then go straight on in {speechLangName[openLangs[1]]} for the {(scenario.segments.find((g) => g.back)?.speaker ?? 'other party').toLowerCase()}. It is one recording.</p>
+          <p>You have answered the call. Introduce yourself to the {requesterName.toLowerCase()} in {speechLangName[openLangs[0]]}, then turn to the {(scenario.segments.find((g) => g.back)?.speaker ?? 'other party').toLowerCase()} in {speechLangName[openLangs[1]]}, without your ID. It is one recording.</p>
+          {(() => {
+            const second = onSecond || (openLangs[1] === 'ar' ? /[\u0600-\u06FF]/.test(openText) : /\bbonjour\b/i.test(openText))
+            const party = (name: string, l: SpeechLang, active: boolean, waiting: string) => (
+              <div className={`speaker ${active ? '' : 'idle'}`}>
+                <div className={`speaker-dot ${active ? 'live' : ''}`}>👂</div>
+                <div><strong>{name} · {l.toUpperCase()}</strong><small>{active ? 'Listening to you' : waiting}</small></div>
+              </div>
+            )
+            return <>
+              {party(requesterName, openLangs[0], !second, 'Has heard your introduction')}
+              {party(scenario.segments.find((g) => g.back)?.speaker ?? 'Other party', openLangs[1], second, 'Next: introduce yourself')}
+            </>
+          })()}
           <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-          <ScriptRecorder kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} placeholder="Thank you for calling…" example={openLangs.map((l) => openingExample(scenario.pair, profile, l)).join('\n')} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
+          <ScriptRecorder kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} onStart={() => setOnSecond(false)} onFirstPause={() => setOnSecond(true)} placeholder="Thank you for calling…" example={openLangs.map((l, i) => openingExample(scenario.pair, profile, l, i === 0)).join('\n')} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => startCall()} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>

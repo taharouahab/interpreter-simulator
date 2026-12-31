@@ -4,10 +4,10 @@ import { canRecord, startRecording, toWavBase64 } from '../lib/recorder'
 import { canListen, listen } from '../lib/speech'
 import { setTake, type TakeKind } from '../lib/takes'
 
-interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: Promise<string>) => void; bilingual?: ('en' | 'fr' | 'ar')[] }
+interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: Promise<string>) => void; bilingual?: ('en' | 'fr' | 'ar')[]; onStart?: () => void; onFirstPause?: () => void }
 
 /** Record your own voice, hear it back, and get an editable transcript for the protocol checklist. */
-export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', kind, auto = false, onAuto, bilingual }: Props) {
+export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', kind, auto = false, onAuto, bilingual, onStart, onFirstPause }: Props) {
   const [recording, setRecording] = useState(false)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -68,6 +68,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const toggle = async () => {
     if (recording) { stop.current(); return }
     setMsg('')
+    onStart?.()
     try {
       stop.current = await startRecording((rec) => {
         setRecording(false)
@@ -75,7 +76,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
         // Hands-free: the call moves on the moment your voice ends; the transcript finishes in the background.
         const pending = transcribe(rec.blob)
         if (autoRef.current) go(pending)
-      }, bilingual ? 75000 : 40000, auto ? quietMs : 0)
+      }, bilingual ? 75000 : 40000, auto ? quietMs : 0, onFirstPause)
       setRecording(true)
     } catch { setMsg('Microphone not available. Allow microphone access in your browser, or type your script.') }
   }

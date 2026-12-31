@@ -3,7 +3,7 @@ export const canRecord = typeof window !== 'undefined' && !!navigator.mediaDevic
 export interface Recording { blob: Blob; url: string }
 
 /** Starts recording the microphone. Returns a stop function; onStop receives the finished recording. */
-export async function startRecording(onStop: (r: Recording) => void, maxMs = 40000, silenceMs = 0): Promise<() => void> {
+export async function startRecording(onStop: (r: Recording) => void, maxMs = 40000, silenceMs = 0, onFirstPause?: () => void): Promise<() => void> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   let vad: ReturnType<typeof setInterval> | undefined
   let vctx: AudioContext | undefined
@@ -19,18 +19,22 @@ export async function startRecording(onStop: (r: Recording) => void, maxMs = 400
   }
   rec.start()
   // Optional hands-free mode: stop by itself once the speaker has talked and then gone quiet.
-  if (silenceMs > 0) {
+  if (silenceMs > 0 || onFirstPause) {
     try {
       vctx = new AudioContext()
       const an = vctx.createAnalyser(); an.fftSize = 1024
       vctx.createMediaStreamSource(stream).connect(an)
       const buf = new Float32Array(an.fftSize)
       const t0 = Date.now(); let lastVoice = 0
+      let talked = 0, paused = false
       vad = setInterval(() => {
         an.getFloatTimeDomainData(buf)
         let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i]
         const now = Date.now()
-        if (Math.sqrt(sum / buf.length) > 0.02) lastVoice = now
+        if (Math.sqrt(sum / buf.length) > 0.02) { lastVoice = now; talked += 100 }
+        // The first real pause, after a few seconds of talking.
+        if (!paused && onFirstPause && talked >= 4000 && now - lastVoice >= 900) { paused = true; onFirstPause() }
+        if (silenceMs <= 0) return
         const quiet = (lastVoice ? now - lastVoice : 0) >= silenceMs
         const never = !lastVoice && now - t0 > 12000
         if ((quiet || never) && rec.state === 'recording') rec.stop()

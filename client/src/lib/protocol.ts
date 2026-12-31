@@ -13,11 +13,11 @@ export type SpeechLang = 'en' | 'fr' | 'ar'
 export const speechLangName: Record<SpeechLang, string> = { en: 'English', fr: 'French', ar: 'Arabic' }
 
 /** The introduction is given twice: once to each party, in that party's language. */
-export function openingExample(pair: PairId, p: Profile, lang: SpeechLang = 'en'): string {
+export function openingExample(pair: PairId, p: Profile, lang: SpeechLang = 'en', withId = true): string {
   const arabic = pair !== 'EN-FR'
-  if (lang === 'fr') return `Bonjour. Je m'appelle ${p.name || '[votre nom]'}, votre interprète ${arabic ? 'arabe' : 'français'}, identifiant ${p.id || '[votre identifiant]'}. Tout ce qui sera dit sera interprété et restera confidentiel.`
-  if (lang === 'ar') return `مرحباً. اسمي ${p.name || '[اسمك]'}، وأنا مترجمكم للغة العربية، رقم التعريف ${p.id || '[رقمك]'}. سأترجم كل ما يقال، وسيبقى كل شيء سرياً.`
-  return `Thank you for calling. This is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter, ID ${p.id || '[your ID]'}. Everything said will be interpreted and kept confidential.`
+  if (lang === 'fr') return `Bonjour. Je m'appelle ${p.name || '[votre nom]'}, votre interprète ${arabic ? 'arabe' : 'français'}${withId ? `, identifiant ${p.id || '[votre identifiant]'}` : ''}. Tout ce qui sera dit sera interprété et restera confidentiel.`
+  if (lang === 'ar') return `مرحباً. اسمي ${p.name || '[اسمك]'}، وأنا مترجمكم للغة العربية${withId ? `، رقم التعريف ${p.id || '[رقمك]'}` : ''}. سأترجم كل ما يقال، وسيبقى كل شيء سرياً.`
+  return `Thank you for calling. This is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter${withId ? `, ID ${p.id || '[your ID]'}` : ''}. Everything said will be interpreted and kept confidential.`
 }
 export const askExample = 'Is there anything else the interpreter can assist you with?'
 export const closingExample = 'Thank you for choosing our services. I have been glad to assist you. Have a nice day.'
@@ -87,7 +87,8 @@ export function checkBothLanguages(text: string, langs: [SpeechLang, SpeechLang]
   const parts = splitByLanguage(text, langs)
   return {
     text: text.trim(),
-    checks: langs.flatMap((lang) => checkOpening(parts[lang] ?? '', pair, p, lang).checks.map((c) => ({ ...c, id: `${lang}-${c.id}`, label: `${speechLangName[lang]}: ${c.label}` }))),
+    // The second person does not need your interpreter ID.
+    checks: langs.flatMap((lang, i) => checkOpening(parts[lang] ?? '', pair, p, lang).checks.filter((c) => i === 0 || c.id !== 'id').map((c) => ({ ...c, id: `${lang}-${c.id}`, label: `${speechLangName[lang]}: ${c.label}` }))),
   }
 }
 
