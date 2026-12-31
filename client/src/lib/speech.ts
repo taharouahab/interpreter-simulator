@@ -151,6 +151,8 @@ export function voiceNote(): string {
 // Natural (server) voices are used for every language, because phone voices cannot be chosen by gender on most phones.
 const wantsBetter = (lang: string) => /^(ar|fr|en)/i.test(lang) && !betterOff
 
+const MAX_WAIT = 9000
+
 // A speaker must keep one voice for the whole call. All natural-voice lines are prepared before the call starts;
 // if any line of a speaker cannot be prepared, that speaker uses the device voice for the entire call (never a mix).
 const deviceOnly = new Set<Who>()
@@ -163,7 +165,7 @@ export function prepareVoices(lines: { text: string; lang: string; who: Who; moo
   // Each speaker is prepared on its own, so a line only waits for its own speaker's other lines.
   for (const who of new Set(natural.map((l) => l.who))) {
     const queue = natural.filter((l) => l.who === who)
-    const worker = async () => { for (;;) { const l = queue.shift(); if (!l) return; if (!(await fetchClip(l.text, l.lang, l.who, l.mood))) deviceOnly.add(l.who) } }
+    const worker = async () => { for (;;) { const l = queue.shift(); if (!l || deviceOnly.has(l.who)) return; if (!(await fetchClip(l.text, l.lang, l.who, l.mood))) deviceOnly.add(l.who) } }
     preps.set(who, Promise.all([worker(), worker()]).then(() => undefined))
   }
   const all = Promise.all([...preps.values()]).then(() => { lastPrep.failed = deviceOnly.size > 0 })
@@ -194,23 +196,30 @@ export function speakNice(text: string, lang: string, onEnd: () => void, rate = 
   let stopped = false
   let audio: HTMLAudioElement | null = null
   let fallback: (() => void) | null = null
-  const finish = () => { if (!stopped) { stopped = true; onEnd() } }
+  let watchdog: ReturnType<typeof setTimeout> | undefined
+  const finish = () => { if (!stopped) { stopped = true; clearTimeout(watchdog); onEnd() } }
+  const phoneVoice = () => { audio = null; if (!stopped && !fallback) fallback = speak(text, lang, finish, rate, who, mood) }
+  // The call never waits long for the natural voice: after MAX_WAIT this speaker moves to the phone voice for the rest of the call.
+  let gaveUp = false
+  const wait = setTimeout(() => { gaveUp = true; deviceOnly.add(who); lastIssue = 'it took too long'; lastPrep.failed = true; phoneVoice() }, MAX_WAIT)
   const mine = preps.get(who)
-  const ready: Promise<unknown> = mine ? Promise.race([mine, new Promise((r) => setTimeout(r, 15000))]) : Promise.resolve()
-  void ready.then(() => {
-    if (stopped) return null
-    if (deviceOnly.has(who) || !wantsBetter(lang)) { fallback = speak(text, lang, finish, rate, who, mood); return null }
+  void (mine ?? Promise.resolve()).then(() => {
+    if (stopped || gaveUp) return null
+    if (deviceOnly.has(who) || !wantsBetter(lang)) return ''
     return fetchClip(text, lang, who, mood)
   }).then((src) => {
-    if (stopped || src === null) return
-    if (!src) { fallback = speak(text, lang, finish, rate, who, mood); return }
+    clearTimeout(wait)
+    if (stopped || gaveUp || src === null) { if (!stopped && !gaveUp && src === null) { deviceOnly.add(who); phoneVoice() } return }
+    if (!src) { deviceOnly.add(who); phoneVoice(); return }
     audio = new Audio(src)
     audio.playbackRate = Math.min(2, Math.max(0.5, rate / 0.95))
     audio.onended = finish
-    audio.onerror = () => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate, who, mood) }
-    audio.play().catch(() => { audio = null; if (!stopped) fallback = speak(text, lang, finish, rate, who, mood) })
+    audio.onerror = phoneVoice
+    // Some phones never report the end of a clip: move on once it is clearly over.
+    audio.onplaying = () => { const d = audio?.duration; if (d && Number.isFinite(d)) watchdog = setTimeout(finish, (d / (audio?.playbackRate || 1)) * 1000 + 3000) }
+    audio.play().catch(phoneVoice)
   })
-  return () => { stopped = true; audio?.pause(); fallback?.() }
+  return () => { stopped = true; clearTimeout(wait); clearTimeout(watchdog); audio?.pause(); fallback?.() }
 }
 
 /** Voices page: play a short sample in a chosen voice. Reports why it failed when it does. */
