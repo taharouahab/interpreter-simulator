@@ -47,6 +47,14 @@ saveFresh()
 const state = readJson(stateFile, { max: {}, vowels: {} })
 const saveState = () => fs.writeFileSync(stateFile, JSON.stringify(state))
 const hasFile = (k) => fs.existsSync(path.join(out, k + '.mp3')) && fs.statSync(path.join(out, k + '.mp3')).size > 500
+// Recordings found to be wrong (listed with a fingerprint, so a good new recording is never removed).
+for (const [k, print] of Object.entries(readJson(path.join(root, 'tools', 'voices-redo.json'), {}))) {
+  const f = path.join(out, k + '.mp3')
+  if (!fs.existsSync(f) || crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') !== print) continue
+  fs.unlinkSync(f)
+  fresh.delete(k); saveFresh()
+  console.log(`Removed a wrong recording; it will be recorded again: ${k}`)
+}
 
 function findFfmpeg() {
   for (const bin of ['ffmpeg', path.join(root, 'tools', '.ffmpeg', 'node_modules', 'ffmpeg-static', 'ffmpeg')]) {

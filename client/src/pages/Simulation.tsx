@@ -108,7 +108,16 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const handsFreeRef = useRef(handsFree)
   handsFreeRef.current = handsFree
 
-  useEffect(() => () => { stopSpeak.current(); stopListen.current(); stopNoise.current(); clearTimeout(silenceTimer.current) }, [])
+  // The microphone reports "ended" a moment after it is stopped. These two stop that late report from finishing a call twice,
+  // or from carrying on after the trainee has left the screen.
+  const gone = useRef(false)
+  const finished = useRef(false)
+  // Each time the microphone opens it gets a number; anything it reports after you have started typing or moved on is ignored.
+  const micId = useRef(0)
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true; stopSpeak.current(); stopListen.current(); stopNoise.current(); clearTimeout(silenceTimer.current) }
+  }, [])
   useEffect(() => {
     if (stage !== 'segments') return
     if (!callStart.current) callStart.current = Date.now()
@@ -172,20 +181,23 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const TYPE_IDLE_MS = 5000 // typed answers: the call moves on after this long without a keystroke
   const finishSpeech = () => {
     clearTimeout(silenceTimer.current)
-    if (advancing.current) return
+    if (advancing.current || gone.current) return
     stopListen.current(); micOn.current = false; setRecording(false)
     if (!answerRef.current.trim()) return
     advancing.current = true
-    setTimeout(() => { const t = answerRef.current.trim(); if (t) void next(t) }, 500)
+    setTimeout(() => { const t = answerRef.current.trim(); if (t && !gone.current) void next(t) }, 500)
   }
   function startMic() {
     if (!canListen || micOn.current || advancing.current) return
     micOn.current = true; setRecording(true)
+    const id = ++micId.current
     stopListen.current = listen(answerLang, (t) => {
+      if (id !== micId.current) return
       markFirstInput(); answerRef.current = t; setAnswer(t)
       clearTimeout(silenceTimer.current)
       if (handsFreeRef.current) silenceTimer.current = setTimeout(finishSpeech, SILENCE_MS)
     }, () => {
+      if (id !== micId.current) return
       micOn.current = false; setRecording(false)
       if (handsFreeRef.current && answerRef.current.trim()) finishSpeech()
     })
@@ -193,6 +205,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const toggleMic = () => { if (micOn.current) finishSpeech(); else startMic() }
 
   const next = async (said?: string) => {
+    if (gone.current || finished.current) return
+    if (last) advancing.current = true
+    micId.current++
     stopListen.current(); micOn.current = false; setRecording(false); clearTimeout(silenceTimer.current)
     const given = typeof said === 'string' ? said : answer
     const all = [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer: given, typed: typed.current, repeats: helps.current.repeat, slowed: helps.current.slow, condition: cur, delaySec: delay.current ?? Math.round((Date.now() - endedAt.current) / 100) / 10 }]
@@ -203,6 +218,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   }
 
   const finish = async (all: SegmentAttempt[], closing?: Promise<string>) => {
+    if (finished.current) return
+    finished.current = true
     setBusy(true)
     // The assessment and the closing transcript are produced in parallel.
     const [assessment, closeTxt, askTxt, opening] = await Promise.all([assess(scenario, all), closing ?? Promise.resolve(closeText), askP.current, openingP.current])
@@ -210,10 +227,12 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment, conditions, durationSec: callStart.current ? Math.round((Date.now() - callStart.current) / 1000) : undefined, ...(protocol ? { protocol } : {}) }
     saveSession(session)
     const sync = getSync(); if (sync) void syncNow(sync)
-    go({ page: 'assessment', sessionId: session.id })
+    if (!gone.current) go({ page: 'assessment', sessionId: session.id })
   }
 
   const hangUp = () => {
+    advancing.current = true
+    micId.current++
     stopSpeak.current(); stopListen.current(); stopNoise.current(); micOn.current = false; setRecording(false); clearTimeout(silenceTimer.current)
     const said = answerRef.current.trim()
     const all = said ? [...attempts.filter((a) => a.segmentIndex !== index), { segmentIndex: index, answer: said, typed: typed.current, repeats: helps.current.repeat, slowed: helps.current.slow, condition: cur, delaySec: delay.current ?? 0 }] : attempts
@@ -410,7 +429,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             : <div className="speaker">{dot}{text}</div>
         })()}
         <textarea id="ans" aria-label={`Interpreter (${code(answerLang)}) - your interpretation`} rows={4} dir={isRtl(answerLang) ? 'rtl' : 'ltr'} lang={answerLang} value={answer} disabled={phase !== 'answering' || busy} placeholder={phase === 'answering' ? 'Tap Interpreter and speak, or type…' : 'Play the speaker first'}
-          onChange={(e) => { typed.current = true; markFirstInput(); if (micOn.current) { stopListen.current(); micOn.current = false; setRecording(false) } answerRef.current = e.target.value; setAnswer(e.target.value); clearTimeout(silenceTimer.current); if (handsFreeRef.current && e.target.value.trim().length >= 3) silenceTimer.current = setTimeout(finishSpeech, TYPE_IDLE_MS) }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && handsFreeRef.current && answerRef.current.trim()) { e.preventDefault(); finishSpeech() } }} enterKeyHint="send" />
+          onChange={(e) => { typed.current = true; markFirstInput(); if (micOn.current) { micId.current++; stopListen.current(); micOn.current = false; setRecording(false) } answerRef.current = e.target.value; setAnswer(e.target.value); clearTimeout(silenceTimer.current); if (handsFreeRef.current && e.target.value.trim().length >= 3) silenceTimer.current = setTimeout(finishSpeech, TYPE_IDLE_MS) }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && handsFreeRef.current && answerRef.current.trim()) { e.preventDefault(); finishSpeech() } }} enterKeyHint="send" />
         <div className="row">
           <button className="primary-button" onClick={() => void next()} disabled={phase !== 'answering' || busy}>{busy ? 'Assessing…' : last ? 'Finish & assess' : 'Next segment'} <span>→</span></button>
           <button className="ghost-button hang" onClick={hangUp} disabled={busy}>☎ Hang up</button>

@@ -492,10 +492,10 @@ function serveStatic(req, res) {
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html')
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end('Client not built. Run: cd client && npm run build') }
   res.writeHead(200, { 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream' })
-  fs.createReadStream(file).pipe(res)
+  fs.createReadStream(file).on('error', () => res.destroy()).pipe(res)
 }
 
-http.createServer(async (req, res) => {
+const handle = async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
   if (req.method === 'GET' && req.url === '/api/health') return send(200, { ok: true, ai: !!PROVIDER, provider: PROVIDER, locked: !!PASSWORD, unlocked: passwordOk(req), sync: SYNC_ON, alerts: NTFY_STATE, demo: demoOn(), demoLeft: demoOn() ? demoLeft() : 0, requests: SYNC_ON, model: activeModel, voicePrompt: process.env.TTS_PROMPT || 'classic', voiceModel: lastTtsModel || (process.env.TTS_MODEL || 'default'), arabicVoice: ARABIC_VOWELS ? 'vowels+no-tanween' : 'no-tanween' })
   if (req.method === 'GET' && !req.url?.startsWith('/api/')) return serveStatic(req, res)
@@ -537,4 +537,12 @@ http.createServer(async (req, res) => {
   let raw = ''
   for await (const chunk of req) { raw += chunk; if (raw.length > 200_000) return send(413, { error: 'too large' }) }
   try { const body = JSON.parse(raw); send(200, req.url === '/api/generate' ? await generate(body) : await assess(body)) } catch (e) { console.error(e); send(500, { error: String(e.message ?? e) }) }
+}
+// A malformed address or an upload that breaks off must only fail that one request, never stop the server.
+http.createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    console.error('request error:', String(e?.message ?? e))
+    if (!res.headersSent) res.writeHead(400, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ error: 'bad request' }))
+  })
 }).listen(PORT, () => console.log(`Server on :${PORT} (AI ${PROVIDER ? 'enabled via ' + PROVIDER : 'DISABLED - set GEMINI_API_KEY or ANTHROPIC_API_KEY'}; password ${PASSWORD ? 'required' : 'off'}; sync ${SYNC_ON ? 'on' : 'off'})`))
