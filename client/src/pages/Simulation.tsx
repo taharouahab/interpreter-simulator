@@ -8,7 +8,7 @@ import { canListen, canSpeak, lacksVoice, listen, prepareVoices, speakNice, voic
 import type { Mood } from '../lib/speech'
 import { clipUrl, lineKey, loadRecordings } from '../lib/recorded'
 import { requesterWho } from '../data/speakers'
-import { askExample, checkClosing, checkBothLanguages, checkOperator, operatorExample, closingExample, openingExample, speechLangName, type SpeechLang } from '../lib/protocol'
+import { askExample, checkClosing, checkBothLanguages, checkOperator, operatorExample, closingExample, openingExample, speechLangName, type ClosingLang, type SpeechLang } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
 import { getSync, syncNow } from '../lib/sync'
@@ -229,7 +229,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     setBusy(true)
     // The assessment and the closing transcript are produced in parallel.
     const [assessment, closeTxt, askTxt, operator, opening] = await Promise.all([assess(scenario, all), closing ?? Promise.resolve(closeText), askP.current, operatorP.current, openingP.current])
-    const protocol = protocolOn ? { operator, opening, closing: checkClosing(`${askTxt} ${closeTxt}`) } : undefined
+    const protocol = protocolOn ? { operator, opening, closing: checkClosing(`${askTxt} ${closeTxt}`, scenario.sourceLang.startsWith('fr') ? 'fr' : 'en') } : undefined
     const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment, conditions, durationSec: callStart.current ? Math.round((Date.now() - callStart.current) / 1000) : undefined, ...(protocol ? { protocol } : {}) }
     saveSession(session)
     const sync = getSync(); if (sync) void syncNow(sync)
@@ -292,6 +292,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     if (protocolOn) { setProfile(profile); setOpStep('greet'); setStage('operator') } else { autoRef.current = true; setStage('segments') }
   }
   const openLangs: [SpeechLang, SpeechLang] = [scenario.sourceLang.slice(0, 2) as SpeechLang, scenario.targetLang.slice(0, 2) as SpeechLang]
+  // The two languages of this call, e.g. "FR ↔ AR", and the one the closing is spoken in.
+  const pairLabel = `${openLangs[0].toUpperCase()} ↔ ${openLangs[1].toUpperCase()}`
+  const reqLang: ClosingLang = openLangs[0] === 'fr' ? 'fr' : 'en'
   const tellOperator = (said?: Promise<string>) => {
     stopListen.current(); setRecording(false)
     operatorP.current = (said ?? Promise.resolve(opText)).then((t) => checkOperator(t, scenario.pair, profile))
@@ -384,7 +387,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             </>
           })()}
           <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-          <ScriptRecorder key="opening" kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} onStart={() => setOnSecond(false)} onFirstPause={() => setOnSecond(true)} placeholder="Thank you for calling…" example={openLangs.map((l, i) => openingExample(scenario.pair, profile, l, i === 0)).join('\n')} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
+          <ScriptRecorder key="opening" kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} onStart={() => setOnSecond(false)} onFirstPause={() => setOnSecond(true)} placeholder={reqLang === 'fr' ? 'Bonjour, je m’appelle…' : 'Thank you for calling…'} example={openLangs.map((l, i) => openingExample(scenario.pair, profile, l, i === 0)).join('\n')} disabled={busy} lang={pairLabel} auto={handsFree} onAuto={(t) => startCall(t)} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => startCall()} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>
@@ -393,15 +396,14 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   }
 
   if (stage === 'closing') {
-    const lang = `EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`
     const head = (label: string) => <><div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">{label}</span></div><div className="progress-bar"><div style={{ width: '100%' }} /></div></>
     if (closeStep === 'ask') {
       return (
         <section className="section">
           {head('Closing · 1 of 2')}
           <article className="panel stage">
-            <p>The conversation is over. Before you hang up, ask the {requesterName.toLowerCase()} whether there is anything else, in English.</p>
-            <ScriptRecorder kind="ask" id="ask-script" value={askText} onChange={setAskText} placeholder="Is there anything else…" example={askExample} disabled={busy} lang={lang} auto={handsFree} onAuto={(t) => goReply(t)} />
+            <p>The conversation is over. Before you hang up, ask the {requesterName.toLowerCase()} whether there is anything else, in {speechLangName[reqLang]}.</p>
+            <ScriptRecorder kind="ask" id="ask-script" value={askText} onChange={setAskText} speech={reqLang} placeholder={reqLang === 'fr' ? 'Y a-t-il autre chose…' : 'Is there anything else…'} example={askExample[reqLang]} disabled={busy} lang={pairLabel} auto={handsFree} onAuto={(t) => goReply(t)} />
             {handsFreeToggle}
             <div className="row"><button className="primary-button" onClick={() => goReply()} disabled={askText.trim().length < 3}>Ask the {requesterName.toLowerCase()} <span>→</span></button></div>
           </article>
@@ -413,8 +415,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <section className="section">
           {head('Closing · 1 of 2')}
           <article className="panel stage">
-            <div className="speaker"><div className="speaker-dot live"><PhoneIcon /></div><div><strong>{requesterName} · EN</strong><small>Speaking…</small></div></div>
-            <blockquote>{REQUESTER_REPLY}</blockquote>
+            <div className="speaker"><div className="speaker-dot live"><PhoneIcon /></div><div><strong>{requesterName} · {reqLang.toUpperCase()}</strong><small>Speaking…</small></div></div>
+            <blockquote lang={reqLang}>{REQUESTER_REPLY}</blockquote>
           </article>
         </section>
       )
@@ -423,8 +425,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
       <section className="section">
         {head('Closing · 2 of 2')}
         <article className="panel stage">
-          <p>The {requesterName.toLowerCase()} has nothing else. End the call the way you do in real life, in English.</p>
-          <ScriptRecorder kind="closing" id="close-script" value={closeText} onChange={setCloseText} placeholder="Thank you for choosing our services…" example={closingExample} disabled={busy} lang={lang} auto={handsFree} onAuto={(t) => { stopListen.current(); setRecording(false); void finish(attempts, t) }} />
+          <p>The {requesterName.toLowerCase()} has nothing else. End the call the way you do in real life, in {speechLangName[reqLang]}.</p>
+          <ScriptRecorder kind="closing" id="close-script" value={closeText} onChange={setCloseText} speech={reqLang} placeholder={reqLang === 'fr' ? 'Merci d’avoir fait appel à nos services…' : 'Thank you for choosing our services…'} example={closingExample[reqLang]} disabled={busy} lang={pairLabel} auto={handsFree} onAuto={(t) => { stopListen.current(); setRecording(false); void finish(attempts, t) }} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => { stopListen.current(); setRecording(false); void finish(attempts) }} disabled={busy || closeText.trim().length < 3}>{busy ? 'Assessing…' : 'End the call & assess'} <span>→</span></button></div>
         </article>
@@ -467,7 +469,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         {(() => {
           const status = recording ? handsFree ? 'Listening… just stop speaking and the call moves on' : 'Speaking… tap again when you are done' : phase === 'answering' ? (canListen ? `Your turn: interpret into ${code(answerLang)}, tap to speak or type` : `Your turn: interpret into ${code(answerLang)}, type below`) : 'Waiting for the speaker'
           const dot = <div className={`speaker-dot ${recording ? 'live' : ''}`}><HeadsetIcon /></div>
-          const text = <div><strong>Interpreter · EN ↔ {scenario.targetLang.slice(0, 2).toUpperCase()}</strong><small>{status}</small></div>
+          const text = <div><strong>Interpreter · {pairLabel}</strong><small>{status}</small></div>
           return canListen
             ? <button type="button" className="speaker speaker-btn" onClick={toggleMic} disabled={phase !== 'answering' || busy} aria-pressed={recording}>{dot}{text}</button>
             : <div className="speaker">{dot}{text}</div>

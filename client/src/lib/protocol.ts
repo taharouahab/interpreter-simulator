@@ -23,8 +23,16 @@ export function openingExample(pair: PairId, p: Profile, lang: SpeechLang = 'en'
 export function operatorExample(pair: PairId, p: Profile): string {
   return `This is ${p.name.trim().split(/\s+/)[0] || '[your name]'}, the ${LANGS[pair].label} interpreter.`
 }
-export const askExample = 'Is there anything else the interpreter can assist you with?'
-export const closingExample = 'Thank you for choosing our services. I have been glad to assist you. Have a nice day.'
+/** The closing is spoken in the requester's language: English, or French on French → Arabic calls. */
+export type ClosingLang = 'en' | 'fr'
+export const askExample: Record<ClosingLang, string> = {
+  en: 'Is there anything else the interpreter can assist you with?',
+  fr: "Y a-t-il autre chose pour laquelle l'interprète peut vous aider ?",
+}
+export const closingExample: Record<ClosingLang, string> = {
+  en: 'Thank you for choosing our services. I have been glad to assist you. Have a nice day.',
+  fr: "Merci d'avoir fait appel à nos services. C'était un plaisir de vous aider. Bonne journée.",
+}
 
 const cleanArabic = (s: string) => s.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
   .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
@@ -105,9 +113,13 @@ export function checkBothLanguages(text: string, langs: [SpeechLang, SpeechLang]
   }
 }
 
-export function checkClosing(text: string): ProtocolResult {
+export function checkClosing(text: string, lang: ClosingLang = 'en'): ProtocolResult {
   const t = clean(text)
-  const checks = [
+  const checks = lang === 'fr' ? [
+    { id: 'ask', label: 'Asks if there is anything else you can assist with', ok: /(autre chose|quelque chose d autre|autre question|d autres questions|encore (vous )?aider|besoin d autre)/.test(t) },
+    { id: 'thanks', label: 'Thanks the parties', ok: /\b(merci|remercie|remercions)\b/.test(t) },
+    { id: 'goodbye', label: 'Says goodbye or wishes a good day', ok: /\bau revoir\b|\b(bonne|excellente|agreable) (journee|soiree|continuation|fin de journee)\b|\ba bientot\b|\bprenez soin\b/.test(t) },
+  ] : [
     { id: 'ask', label: 'Asks if there is anything else you can assist with', ok: /(anything|something) (else|further|more)|anything more|else (can|may) i|else .*(assist|help)/.test(t) },
     { id: 'thanks', label: 'Thanks the parties', ok: /\b(thank|thanks|appreciate)\b/.test(t) },
     { id: 'goodbye', label: 'Says goodbye or wishes a good day', ok: /have a (nice|good|great|wonderful)|\b(goodbye|good bye|bye|take care|good day|farewell)\b/.test(t) },
