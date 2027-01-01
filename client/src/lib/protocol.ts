@@ -20,7 +20,8 @@ export function openingExample(pair: PairId, p: Profile, lang: SpeechLang = 'en'
   return `Thank you for calling. This is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter${withId ? `, ID ${p.id || '[your ID]'}` : ''}. Everything said will be interpreted and kept confidential.`
 }
 /** Your short greeting to the agency's operator: name and language, no ID. */
-export function operatorExample(pair: PairId, p: Profile): string {
+export function operatorExample(pair: PairId, p: Profile, lang: ClosingLang = 'en'): string {
+  if (lang === 'fr') return `Ici ${p.name.trim().split(/\s+/)[0] || '[votre prénom]'}, l'interprète arabe.`
   return `This is ${p.name.trim().split(/\s+/)[0] || '[your name]'}, the ${LANGS[pair].label} interpreter.`
 }
 /** The closing is spoken in the requester's language: English, or French on French → Arabic calls. */
@@ -95,11 +96,11 @@ function splitByLanguage(text: string, [a, b]: [SpeechLang, SpeechLang]): Partia
 }
 
 /** The greeting to the operator: your name (the first name is enough) and your language. */
-export function checkOperator(text: string, pair: PairId, p: Profile): ProtocolResult {
+export function checkOperator(text: string, pair: PairId, p: Profile, lang: ClosingLang = 'en'): ProtocolResult {
   const t = clean(text)
   const name = clean(p.name)
-  const named = name ? name.split(' ').filter((w) => w.length >= 3).some((w) => t.split(' ').includes(w)) || t.includes(name) : /\b(this is|my name is|i am|im)\s+[a-z]{2,}/.test(t)
-  const language = checkOpening(text, pair, p, 'en').checks.filter((c) => c.id === 'language')
+  const named = name ? name.split(' ').filter((w) => w.length >= 3).some((w) => t.split(' ').includes(w)) || t.includes(name) : (lang === 'fr' ? /\b(ici|je m appelle|mon nom est|c est)\s+[a-z]{2,}/ : /\b(this is|my name is|i am|im)\s+[a-z]{2,}/).test(t)
+  const language = checkOpening(text, pair, p, lang).checks.filter((c) => c.id === 'language')
   return { text: text.trim(), checks: [{ id: 'name', label: 'States your name', ok: named }, ...language] }
 }
 

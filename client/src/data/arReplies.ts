@@ -1,5 +1,6 @@
-/** Arabic versions of the other party's lines, in the same order as replies.ts. Terms follow the same order as the French terms. */
-export const arReplies: Record<string, { text: string; terms: string[] }[]> = {
+/** Arabic versions of the other party's lines, in the same order as replies.ts. Terms follow the same order as the French terms.
+ *  en / fr: the model interpretation, only where it differs from the line in replies.ts. */
+export const arReplies: Record<string, { text: string; terms: string[]; en?: string; fr?: string }[]> = {
   'med-chest-pain': [
     { text: "صباح الخير يا دكتور. أشعر بألم في صدري منذ يومين، خاصة عندما أصعد الدرج.", terms: ["الصدر", "الدرج"] },
     { text: "إنه أشبه بضغط، وكأن شيئاً يعصر صدري. ليس ألماً حاداً.", terms: ["صدري", "حاداً"] },
@@ -36,7 +37,7 @@ export const arReplies: Record<string, { text: string; terms: string[] }[]> = {
     { text: "شكراً. سأحتفظ بالرقم المرجعي للتأمين.", terms: ["رقم المرجع", "التأمين"] },
   ],
   'comm-school': [
-    { text: "هذه شهادة ميلادها. أما دفتر التطعيم يجب أن أطلبه من طبيبي.", terms: ["شهادة ميلادها", "دفتر التطعيم"] },
+    { text: "هذه شهادة ميلادها. أما بخصوص دفتر التطعيم، ينبغي أن أطلبه من طبيبها.", terms: ["شهادة ميلادها", "دفتر التطعيم"], en: "Here is her birth certificate. As for the vaccination record, I have to ask her doctor for it.", fr: "Voici son acte de naissance. Pour le carnet de vaccination, je dois le demander à son médecin." },
     { text: "حسناً، ستبدأ يوم الاثنين. سأُبلغ المدرسة قبل الساعة التاسعة إذا تغيبت.", terms: ["الاثنين", "تغيبت"] },
     { text: "إنها تتكلم القليل جداً من الإنجليزية. هل الدروس الإضافية مجانية فعلاً؟", terms: ["الدروس الإضافية", "مجانية"] },
     { text: "سأحضر اجتماع أولياء الأمور. متى سنستلم التقرير المدرسي؟", terms: ["اجتماع أولياء الأمور", "التقرير المدرسي"] },

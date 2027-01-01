@@ -34,8 +34,15 @@ const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
   { id: 'mixed', label: 'Mixed', hint: 'Conditions change during the call' },
 ]
 // Upset and hesitant describe the other party for the WHOLE call, so each person keeps one voice and one tone. Mixed only varies speed and line noise.
-// The agency's operator (a woman, with her own voice, in English on every call). The interpreter greets her first, then she puts the caller through.
-const operatorLine = (role: string) => `Thank you, interpreter. This is the operator. One moment, please. I'll connect you to the ${role.toLowerCase()}.`
+// The agency's operator (a woman, with her own voice). She speaks the caller's language: English, or French on French → Arabic calls.
+// The interpreter greets her first, then she puts the caller through.
+const FRENCH_ROLE: Record<string, string> = {
+  Doctor: 'le médecin', Officer: "l'agent de police", 'Social worker': "l'assistante sociale", Supervisor: 'le superviseur',
+  Surgeon: 'le chirurgien', Administrator: 'la responsable administrative', 'Safety officer': 'la responsable de la sécurité',
+}
+const operatorLine = (role: string, lang: ClosingLang) => lang === 'fr'
+  ? `Merci, interprète. Ici l'opératrice. Un instant, s'il vous plaît. Je vous mets en relation avec ${FRENCH_ROLE[role] ?? 'votre interlocuteur'}.`
+  : `Thank you, interpreter. This is the operator. One moment, please. I'll connect you to the ${role.toLowerCase()}.`
 // What the requester says when asked whether there is anything else, in the requester's own language.
 const REPLIES: Record<string, string> = { en: "There's nothing else. Thank you, interpreter.", fr: "Non, c'est tout. Merci, interprète." }
 // A woman's closing line is worded slightly differently so that her recording (a different voice) never shares a file with the man's.
@@ -266,10 +273,11 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   // After your greeting the operator answers, then your opening script begins.
   useEffect(() => {
     if (stage !== 'operator' || opStep !== 'connect') return
-    const line = operatorLine(requesterName)
+    const opLang: ClosingLang = replyLang.startsWith('fr') ? 'fr' : 'en'
+    const line = operatorLine(requesterName, opLang)
     let done = false
     const after = () => { if (!done) { done = true; setStage('opening') } }
-    const stop = speakNice(line, 'en-GB', after, 0.95, 'operator', 'calm', recKeys.has(lineKey('en', line)) ? clipUrl('en', line) : undefined)
+    const stop = speakNice(line, replyLang, after, 0.95, 'operator', 'calm', recKeys.has(lineKey(opLang, line)) ? clipUrl(opLang, line) : undefined)
     const t = setTimeout(() => { stop(); after() }, canSpeak ? 20000 : 3000)
     return () => { done = true; clearTimeout(t); stop() }
   }, [stage, opStep])
@@ -297,7 +305,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const reqLang: ClosingLang = openLangs[0] === 'fr' ? 'fr' : 'en'
   const tellOperator = (said?: Promise<string>) => {
     stopListen.current(); setRecording(false)
-    operatorP.current = (said ?? Promise.resolve(opText)).then((t) => checkOperator(t, scenario.pair, profile))
+    operatorP.current = (said ?? Promise.resolve(opText)).then((t) => checkOperator(t, scenario.pair, profile, reqLang))
     setOpStep('connect')
   }
   const startCall = (said?: Promise<string>) => {
@@ -353,11 +361,11 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
           <p>You have accepted the call and the operator is on the line. Greet her with your name and language. No ID here.</p>
           <div className={`speaker ${opStep === 'connect' ? '' : 'idle'}`}>
             <div className={`speaker-dot ${opStep === 'connect' ? 'live' : ''}`}><HeadsetIcon /></div>
-            <div><strong>Operator · EN</strong><small>{opStep === 'connect' ? 'Speaking…' : 'Listening to you'}</small></div>
+            <div><strong>Operator · {reqLang.toUpperCase()}</strong><small>{opStep === 'connect' ? 'Speaking…' : 'Listening to you'}</small></div>
           </div>
-          {opStep === 'connect' && <blockquote lang="en">{operatorLine(requesterName)}</blockquote>}
+          {opStep === 'connect' && <blockquote lang={reqLang}>{operatorLine(requesterName, reqLang)}</blockquote>}
           {opStep === 'greet' && <>
-            <ScriptRecorder key="operator" kind="operator" id="operator-script" speech="en" value={opText} onChange={setOpText} placeholder="This is…" example={operatorExample(scenario.pair, profile)} disabled={busy} lang="EN" auto={handsFree} onAuto={(t) => tellOperator(t)} />
+            <ScriptRecorder key="operator" kind="operator" id="operator-script" speech={reqLang} value={opText} onChange={setOpText} placeholder={reqLang === 'fr' ? 'Ici…' : 'This is…'} example={operatorExample(scenario.pair, profile, reqLang)} disabled={busy} lang={reqLang.toUpperCase()} auto={handsFree} onAuto={(t) => tellOperator(t)} />
             {handsFreeToggle}
             <div className="row"><button className="primary-button" onClick={() => tellOperator()} disabled={opText.trim().length < 3}>Greet the operator <span>→</span></button></div>
           </>}

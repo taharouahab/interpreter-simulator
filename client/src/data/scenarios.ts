@@ -139,7 +139,7 @@ function derive(pair: PairId, suffix: string, sourceLang: string, label: string)
         const a = arReplies[sc.id][k]
         out.push({
           speaker: rp.seg.speaker, back: true, text: a.text,
-          reference: fr ? rp.seg.text : rp.seg.reference,
+          reference: (fr ? a.fr : a.en) ?? (fr ? rp.seg.text : rp.seg.reference),
           terms: rp.seg.terms.map((t, j) => ({ source: a.terms[j], target: fr ? t.source : t.target })),
         })
       })
