@@ -1,3 +1,4 @@
+import { HeadsetIcon } from './Icons'
 import { useEffect, useRef, useState } from 'react'
 import { authHeaders } from '../lib/auth'
 import { canRecord, startRecording, toWavBase64 } from '../lib/recorder'
@@ -105,7 +106,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
       {(() => {
         const can = canRecord || canListen
         const status = busy ? 'Transcribing…' : recording ? (auto ? 'Listening… just stop speaking when you are done' : 'Speaking… tap when you are done') : !can ? 'Type your script below' : url ? 'Tap to record again' : 'Your turn: tap to speak'
-        const inner = <><div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div><div><strong>Interpreter · {lang}</strong><small>{status}</small></div></>
+        const inner = <><div className={`speaker-dot ${recording ? 'live' : ''}`}><HeadsetIcon /></div><div><strong>Interpreter · {lang}</strong><small>{status}</small></div></>
         return can
           ? <button type="button" className="speaker speaker-btn" onClick={canRecord ? toggle : dictate} disabled={disabled || busy} aria-pressed={recording}>{inner}</button>
           : <div className="speaker">{inner}</div>

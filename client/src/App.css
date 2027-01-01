@@ -25,7 +25,7 @@ button.nav-item.active { background: #1c4655; color: white; }
 .speaker strong { display: block; font-size: 14px; }
 .speaker small { margin: 3px 0 0; }
 .speaker-dot { width: 42px; height: 42px; border-radius: 50%; background: #e8f4f2; display: grid; place-items: center; }
-.speaker-dot.live { background: #137f78; box-shadow: 0 0 0 6px #137f7826; animation: pulse 1s infinite; }
+.speaker-dot.live { color: #fff; background: #137f78; box-shadow: 0 0 0 6px #137f7826; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 11px #137f7810; } }
 blockquote { margin: 0 0 14px; padding: 14px 16px; background: #f3f7f8; border-left: 3px solid #137f78; border-radius: 6px; font-size: 14px; line-height: 1.6; }
 .field-label { display: block; margin: 24px 0 8px; font-size: 12px; font-weight: 700; color: #40606d; }

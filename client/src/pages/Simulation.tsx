@@ -1,3 +1,4 @@
+import { HeadsetIcon, PhoneIcon } from '../components/Icons'
 import { useEffect, useRef, useState } from 'react'
 import { getScenario, isRtl } from '../data/scenarios'
 import { assess } from '../lib/assess'
@@ -348,7 +349,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <article className="panel stage">
           <p>You have accepted the call and the operator is on the line. Greet her with your name and language. No ID here.</p>
           <div className={`speaker ${opStep === 'connect' ? '' : 'idle'}`}>
-            <div className={`speaker-dot ${opStep === 'connect' ? 'live' : ''}`}>🎧</div>
+            <div className={`speaker-dot ${opStep === 'connect' ? 'live' : ''}`}><HeadsetIcon /></div>
             <div><strong>Operator · EN</strong><small>{opStep === 'connect' ? 'Speaking…' : 'Listening to you'}</small></div>
           </div>
           {opStep === 'connect' && <blockquote lang="en">{operatorLine(requesterName)}</blockquote>}
@@ -373,7 +374,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             const second = onSecond || (openLangs[1] === 'ar' ? /[\u0600-\u06FF]/.test(openText) : /\bbonjour\b/i.test(openText))
             const party = (name: string, l: SpeechLang, active: boolean, waiting: string) => (
               <div className={`speaker ${active ? '' : 'idle'}`}>
-                <div className={`speaker-dot ${active ? 'live' : ''}`}>👂</div>
+                <div className={`speaker-dot ${active ? 'live' : ''}`}><PhoneIcon /></div>
                 <div><strong>{name} · {l.toUpperCase()}</strong><small>{active ? 'Listening to you' : waiting}</small></div>
               </div>
             )
@@ -412,7 +413,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <section className="section">
           {head('Closing · 1 of 2')}
           <article className="panel stage">
-            <div className="speaker"><div className="speaker-dot live">🔊</div><div><strong>{requesterName} · EN</strong><small>Speaking…</small></div></div>
+            <div className="speaker"><div className="speaker-dot live"><PhoneIcon /></div><div><strong>{requesterName} · EN</strong><small>Speaking…</small></div></div>
             <blockquote>{REQUESTER_REPLY}</blockquote>
           </article>
         </section>
@@ -443,7 +444,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
           const oth = scenario.segments.find((g) => g.back)?.speaker ?? 'Other party'
           const party = (name: string, lang: string, active: boolean) => (
             <div className={`speaker ${active ? '' : 'idle'}`}>
-              <div className={`speaker-dot ${active && phase === 'playing' ? 'live' : ''}`}>🔊</div>
+              <div className={`speaker-dot ${active && phase === 'playing' ? 'live' : ''}`}><PhoneIcon /></div>
               <div><strong>{name} · {code(lang)}</strong><small>{!active ? 'Listening' : phase === 'playing' ? 'Speaking… take notes' : phase === 'answering' ? 'Finished: your turn to interpret' : 'Next to speak: press Play'}</small></div>
             </div>
           )
@@ -465,7 +466,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
 
         {(() => {
           const status = recording ? handsFree ? 'Listening… just stop speaking and the call moves on' : 'Speaking… tap again when you are done' : phase === 'answering' ? (canListen ? `Your turn: interpret into ${code(answerLang)}, tap to speak or type` : `Your turn: interpret into ${code(answerLang)}, type below`) : 'Waiting for the speaker'
-          const dot = <div className={`speaker-dot ${recording ? 'live' : ''}`}>🎙</div>
+          const dot = <div className={`speaker-dot ${recording ? 'live' : ''}`}><HeadsetIcon /></div>
           const text = <div><strong>Interpreter · EN ↔ {scenario.targetLang.slice(0, 2).toUpperCase()}</strong><small>{status}</small></div>
           return canListen
             ? <button type="button" className="speaker speaker-btn" onClick={toggleMic} disabled={phase !== 'answering' || busy} aria-pressed={recording}>{dot}{text}</button>
