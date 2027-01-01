@@ -19,9 +19,9 @@ export function openingExample(pair: PairId, p: Profile, lang: SpeechLang = 'en'
   if (lang === 'ar') return `مرحباً. اسمي ${p.name || '[اسمك]'}، وأنا مترجمكم للغة العربية${withId ? `، رقم التعريف ${p.id || '[رقمك]'}` : ''}. سأترجم كل ما يقال، وسيبقى كل شيء سرياً.`
   return `Thank you for calling. This is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter${withId ? `, ID ${p.id || '[your ID]'}` : ''}. Everything said will be interpreted and kept confidential.`
 }
-/** What you tell the agency's operator before she puts the caller through. */
-export function operatorExample(p: Profile): string {
-  return `Hello. This is ${p.name || '[your name]'}, ID ${p.id || '[your ID]'}.`
+/** Your short greeting to the agency's operator: name and language, no ID. */
+export function operatorExample(pair: PairId, p: Profile): string {
+  return `This is ${p.name.trim().split(/\s+/)[0] || '[your name]'}, the ${LANGS[pair].label} interpreter.`
 }
 export const askExample = 'Is there anything else the interpreter can assist you with?'
 export const closingExample = 'Thank you for choosing our services. I have been glad to assist you. Have a nice day.'
@@ -86,9 +86,13 @@ function splitByLanguage(text: string, [a, b]: [SpeechLang, SpeechLang]): Partia
   return parts
 }
 
-/** The operator needs your name and your ID. */
+/** The greeting to the operator: your name (the first name is enough) and your language. */
 export function checkOperator(text: string, pair: PairId, p: Profile): ProtocolResult {
-  return { text: text.trim(), checks: checkOpening(text, pair, p, 'en').checks.filter((c) => c.id === 'name' || c.id === 'id') }
+  const t = clean(text)
+  const name = clean(p.name)
+  const named = name ? name.split(' ').filter((w) => w.length >= 3).some((w) => t.split(' ').includes(w)) || t.includes(name) : /\b(this is|my name is|i am|im)\s+[a-z]{2,}/.test(t)
+  const language = checkOpening(text, pair, p, 'en').checks.filter((c) => c.id === 'language')
+  return { text: text.trim(), checks: [{ id: 'name', label: 'States your name', ok: named }, ...language] }
 }
 
 /** The interpreter introduces himself in both languages in one go; each language is marked separately. */
@@ -96,8 +100,8 @@ export function checkBothLanguages(text: string, langs: [SpeechLang, SpeechLang]
   const parts = splitByLanguage(text, langs)
   return {
     text: text.trim(),
-    // Your ID goes to the operator, so neither party needs it (saying it does no harm).
-    checks: langs.flatMap((lang) => checkOpening(parts[lang] ?? '', pair, p, lang).checks.filter((c) => c.id !== 'id').map((c) => ({ ...c, id: `${lang}-${c.id}`, label: `${speechLangName[lang]}: ${c.label}` }))),
+    // The second person does not need your interpreter ID.
+    checks: langs.flatMap((lang, i) => checkOpening(parts[lang] ?? '', pair, p, lang).checks.filter((c) => i === 0 || c.id !== 'id').map((c) => ({ ...c, id: `${lang}-${c.id}`, label: `${speechLangName[lang]}: ${c.label}` }))),
   }
 }
 
