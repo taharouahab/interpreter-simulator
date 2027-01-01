@@ -403,7 +403,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
           {head('Closing · 1 of 2')}
           <article className="panel stage">
             <p>The conversation is over. Before you hang up, ask the {requesterName.toLowerCase()} whether there is anything else, in {speechLangName[reqLang]}.</p>
-            <ScriptRecorder kind="ask" id="ask-script" value={askText} onChange={setAskText} speech={reqLang} placeholder={reqLang === 'fr' ? 'Y a-t-il autre chose…' : 'Is there anything else…'} example={askExample[reqLang]} disabled={busy} lang={pairLabel} auto={handsFree} onAuto={(t) => goReply(t)} />
+            <ScriptRecorder kind="ask" id="ask-script" value={askText} onChange={setAskText} speech={reqLang} placeholder={reqLang === 'fr' ? 'Y a-t-il autre chose que l’interprète puisse faire pour vous assister ?' : 'Is there anything else…'} example={askExample[reqLang]} disabled={busy} lang={pairLabel} auto={handsFree} onAuto={(t) => goReply(t)} />
             {handsFreeToggle}
             <div className="row"><button className="primary-button" onClick={() => goReply()} disabled={askText.trim().length < 3}>Ask the {requesterName.toLowerCase()} <span>→</span></button></div>
           </article>

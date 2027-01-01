@@ -27,7 +27,7 @@ export function operatorExample(pair: PairId, p: Profile): string {
 export type ClosingLang = 'en' | 'fr'
 export const askExample: Record<ClosingLang, string> = {
   en: 'Is there anything else the interpreter can assist you with?',
-  fr: "Y a-t-il autre chose pour laquelle l'interprète peut vous aider ?",
+  fr: 'Y a-t-il autre chose que l’interprète puisse faire pour vous assister ?',
 }
 export const closingExample: Record<ClosingLang, string> = {
   en: 'Thank you for choosing our services. I have been glad to assist you. Have a nice day.',
