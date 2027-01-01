@@ -66,7 +66,7 @@ export interface Assessment {
 
 export interface ProtocolCheck { id: string; label: string; ok: boolean }
 export interface ProtocolResult { text: string; checks: ProtocolCheck[] }
-export interface Protocol { opening?: ProtocolResult; closing?: ProtocolResult }
+export interface Protocol { operator?: ProtocolResult; opening?: ProtocolResult; closing?: ProtocolResult }
 
 export interface Session {
   id: string

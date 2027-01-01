@@ -7,7 +7,7 @@ import { canListen, canSpeak, lacksVoice, listen, prepareVoices, speakNice, voic
 import type { Mood } from '../lib/speech'
 import { clipUrl, lineKey, loadRecordings } from '../lib/recorded'
 import { requesterWho } from '../data/speakers'
-import { askExample, checkClosing, checkBothLanguages, closingExample, openingExample, speechLangName, type SpeechLang } from '../lib/protocol'
+import { askExample, checkClosing, checkBothLanguages, checkOperator, operatorExample, closingExample, openingExample, speechLangName, type SpeechLang } from '../lib/protocol'
 import { getHandsFree, setHandsFree, getProfile, getProtocolOn, setProfile, setProtocolOn } from '../lib/profile'
 import { saveSession } from '../lib/storage'
 import { getSync, syncNow } from '../lib/sync'
@@ -16,7 +16,7 @@ import type { Conditions, ProtocolResult, SegmentAttempt, Session } from '../typ
 import type { Route } from '../App'
 
 type Phase = 'idle' | 'playing' | 'answering'
-type Stage = 'incoming' | 'opening' | 'segments' | 'closing'
+type Stage = 'incoming' | 'operator' | 'opening' | 'segments' | 'closing'
 
 const AGENCY: Record<string, string> = {
   medical: 'City General Hospital · Patient services',
@@ -33,6 +33,8 @@ const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
   { id: 'mixed', label: 'Mixed', hint: 'Conditions change during the call' },
 ]
 // Upset and hesitant describe the other party for the WHOLE call, so each person keeps one voice and one tone. Mixed only varies speed and line noise.
+// The agency's operator (a woman, with her own voice) answers first, in English on every call, takes your name and ID, then puts the caller through.
+const OPERATOR = { ask: 'Hello, interpreter. This is the operator. May I have your name and ID number, please?', connect: "Thank you. I'm connecting you to your caller now." }
 // What the requester says when asked whether there is anything else, in the requester's own language.
 const REPLIES: Record<string, string> = { en: "There's nothing else. Thank you, interpreter.", fr: "Non, c'est tout. Merci, interprète." }
 // A woman's closing line is worded slightly differently so that her recording (a different voice) never shares a file with the man's.
@@ -67,6 +69,9 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const [stage, setStage] = useState<Stage>('incoming')
   const [profile, setProfileState] = useState(getProfile)
   const [openText, setOpenText] = useState('')
+  const [opText, setOpText] = useState('')
+  const [opStep, setOpStep] = useState<'ask' | 'connect'>('ask')
+  const [opSpeaking, setOpSpeaking] = useState(true)
   // During the introduction: has the interpreter moved on from the requester to the other party?
   const [onSecond, setOnSecond] = useState(false)
   const [closeText, setCloseText] = useState('')
@@ -92,6 +97,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
   const callStart = useRef(0)
   const helps = useRef({ repeat: 0, slow: 0 })
   const stopNoise = useRef<() => void>(() => {})
+  const operatorP = useRef<Promise<ProtocolResult | undefined>>(Promise.resolve(undefined))
   const openingP = useRef<Promise<ProtocolResult | undefined>>(Promise.resolve(undefined))
   const endedAt = useRef(0)
   const delay = useRef<number | null>(null)
@@ -222,8 +228,8 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     finished.current = true
     setBusy(true)
     // The assessment and the closing transcript are produced in parallel.
-    const [assessment, closeTxt, askTxt, opening] = await Promise.all([assess(scenario, all), closing ?? Promise.resolve(closeText), askP.current, openingP.current])
-    const protocol = protocolOn ? { opening, closing: checkClosing(`${askTxt} ${closeTxt}`) } : undefined
+    const [assessment, closeTxt, askTxt, operator, opening] = await Promise.all([assess(scenario, all), closing ?? Promise.resolve(closeText), askP.current, operatorP.current, openingP.current])
+    const protocol = protocolOn ? { operator, opening, closing: checkClosing(`${askTxt} ${closeTxt}`) } : undefined
     const session: Session = { id: String(Date.now()), date: new Date().toISOString(), scenarioId: scenario.id, scenarioTitle: scenario.title, domain: scenario.domain, attempts: all, assessment, conditions, durationSec: callStart.current ? Math.round((Date.now() - callStart.current) / 1000) : undefined, ...(protocol ? { protocol } : {}) }
     saveSession(session)
     const sync = getSync(); if (sync) void syncNow(sync)
@@ -257,6 +263,18 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     return () => { done = true; clearTimeout(t); stop() }
   }, [stage, closeStep])
 
+  // The operator speaks: first to ask for your name and ID, then to say she is putting you through.
+  useEffect(() => {
+    if (stage !== 'operator') return
+    const line = OPERATOR[opStep]
+    let done = false
+    const after = () => { if (done) return; done = true; if (opStep === 'ask') setOpSpeaking(false); else setStage('opening') }
+    setOpSpeaking(true)
+    const stop = speakNice(line, 'en-GB', after, 0.95, 'operator', 'calm', recKeys.has(lineKey('en', line)) ? clipUrl('en', line) : undefined)
+    const t = setTimeout(() => { stop(); after() }, canSpeak ? 20000 : 3000)
+    return () => { done = true; clearTimeout(t); stop() }
+  }, [stage, opStep])
+
   // While the call is ringing, the phone vibrates like a real incoming call (where the browser allows it).
   useEffect(() => {
     if (stage !== 'incoming' || !navigator.vibrate) return
@@ -272,9 +290,14 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     setOnSecond(false)
     clearTakes()
     setProtocolOn(protocolOn)
-    if (protocolOn) { setProfile(profile); setStage('opening') } else { autoRef.current = true; setStage('segments') }
+    if (protocolOn) { setProfile(profile); setOpStep('ask'); setStage('operator') } else { autoRef.current = true; setStage('segments') }
   }
   const openLangs: [SpeechLang, SpeechLang] = [scenario.sourceLang.slice(0, 2) as SpeechLang, scenario.targetLang.slice(0, 2) as SpeechLang]
+  const tellOperator = (said?: Promise<string>) => {
+    stopListen.current(); setRecording(false)
+    operatorP.current = (said ?? Promise.resolve(opText)).then((t) => checkOperator(t, scenario.pair, profile))
+    setOpStep('connect')
+  }
   const startCall = (said?: Promise<string>) => {
     stopListen.current(); setRecording(false)
     if (protocolOn) openingP.current = (said ?? Promise.resolve(openText)).then((t) => checkBothLanguages(t, openLangs, scenario.pair, profile))
@@ -303,7 +326,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             {(rec.requester || rec.other) && <small className="muted voice-note">🎙 Real voice recordings: {[rec.requester && 'requester', rec.other && 'other party'].filter(Boolean).join(' and ')}.</small>}
             {voiceMsg && <small className="muted voice-note">{voiceMsg}</small>}
           </div>
-          <label className="check"><input type="checkbox" checked={protocolOn} onChange={(e) => setProtocolOnState(e.target.checked)} /> Practise the opening script when I answer, and the closing script at the end</label>
+          <label className="check"><input type="checkbox" checked={protocolOn} onChange={(e) => setProtocolOnState(e.target.checked)} /> Practise with the operator and the opening script when I answer, and the closing script at the end</label>
           {protocolOn && (
             <>
               <div className="sync-row">
@@ -319,13 +342,35 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
     )
   }
 
+  if (stage === 'operator') {
+    return (
+      <section className="section">
+        <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Operator</span></div>
+        <div className="progress-bar"><div style={{ width: '0%' }} /></div>
+        <article className="panel stage">
+          <p>The operator is on the line first. Give your name and interpreter ID, and she will connect you to the {requesterName.toLowerCase()}.</p>
+          <div className={`speaker ${opSpeaking ? '' : 'idle'}`}>
+            <div className={`speaker-dot ${opSpeaking ? 'live' : ''}`}>🎧</div>
+            <div><strong>Operator · EN</strong><small>{opSpeaking ? 'Speaking…' : 'Listening to you'}</small></div>
+          </div>
+          <blockquote lang="en">{OPERATOR[opStep]}</blockquote>
+          {opStep === 'ask' && <>
+            <ScriptRecorder key="operator" kind="operator" id="operator-script" speech="en" value={opText} onChange={setOpText} placeholder="Hello, this is…" example={operatorExample(profile)} disabled={opSpeaking} lang="EN" auto={handsFree} onAuto={(t) => tellOperator(t)} />
+            {handsFreeToggle}
+            <div className="row"><button className="primary-button" onClick={() => tellOperator()} disabled={opText.trim().length < 3}>Tell the operator <span>→</span></button></div>
+          </>}
+        </article>
+      </section>
+    )
+  }
+
   if (stage === 'opening') {
     return (
       <section className="section">
         <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Opening script</span></div>
         <div className="progress-bar"><div style={{ width: '0%' }} /></div>
         <article className="panel stage">
-          <p>You have answered the call. Introduce yourself to the {requesterName.toLowerCase()} in {speechLangName[openLangs[0]]}, then turn to the {(scenario.segments.find((g) => g.back)?.speaker ?? 'other party').toLowerCase()} in {speechLangName[openLangs[1]]}, without your ID. It is one recording.</p>
+          <p>You have answered the call. Introduce yourself to the {requesterName.toLowerCase()} in {speechLangName[openLangs[0]]}, then turn to the {(scenario.segments.find((g) => g.back)?.speaker ?? 'other party').toLowerCase()} in {speechLangName[openLangs[1]]}. Your ID is not needed here: the operator has it. It is one recording.</p>
           {(() => {
             const second = onSecond || (openLangs[1] === 'ar' ? /[\u0600-\u06FF]/.test(openText) : /\bbonjour\b/i.test(openText))
             const party = (name: string, l: SpeechLang, active: boolean, waiting: string) => (
@@ -340,7 +385,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             </>
           })()}
           <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-          <ScriptRecorder kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} onStart={() => setOnSecond(false)} onFirstPause={() => setOnSecond(true)} placeholder="Thank you for calling…" example={openLangs.map((l, i) => openingExample(scenario.pair, profile, l, i === 0)).join('\n')} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
+          <ScriptRecorder key="opening" kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} onStart={() => setOnSecond(false)} onFirstPause={() => setOnSecond(true)} placeholder="Thank you for calling…" example={openLangs.map((l) => openingExample(scenario.pair, profile, l, false)).join('\n')} disabled={busy} lang={`EN ↔ ${scenario.targetLang.slice(0, 2).toUpperCase()}`} auto={handsFree} onAuto={(t) => startCall(t)} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => startCall()} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>

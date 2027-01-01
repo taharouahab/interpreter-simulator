@@ -19,6 +19,10 @@ export function openingExample(pair: PairId, p: Profile, lang: SpeechLang = 'en'
   if (lang === 'ar') return `مرحباً. اسمي ${p.name || '[اسمك]'}، وأنا مترجمكم للغة العربية${withId ? `، رقم التعريف ${p.id || '[رقمك]'}` : ''}. سأترجم كل ما يقال، وسيبقى كل شيء سرياً.`
   return `Thank you for calling. This is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter${withId ? `, ID ${p.id || '[your ID]'}` : ''}. Everything said will be interpreted and kept confidential.`
 }
+/** What you tell the agency's operator before she puts the caller through. */
+export function operatorExample(p: Profile): string {
+  return `Hello. This is ${p.name || '[your name]'}, ID ${p.id || '[your ID]'}.`
+}
 export const askExample = 'Is there anything else the interpreter can assist you with?'
 export const closingExample = 'Thank you for choosing our services. I have been glad to assist you. Have a nice day.'
 
@@ -82,13 +86,18 @@ function splitByLanguage(text: string, [a, b]: [SpeechLang, SpeechLang]): Partia
   return parts
 }
 
+/** The operator needs your name and your ID. */
+export function checkOperator(text: string, pair: PairId, p: Profile): ProtocolResult {
+  return { text: text.trim(), checks: checkOpening(text, pair, p, 'en').checks.filter((c) => c.id === 'name' || c.id === 'id') }
+}
+
 /** The interpreter introduces himself in both languages in one go; each language is marked separately. */
 export function checkBothLanguages(text: string, langs: [SpeechLang, SpeechLang], pair: PairId, p: Profile): ProtocolResult {
   const parts = splitByLanguage(text, langs)
   return {
     text: text.trim(),
-    // The second person does not need your interpreter ID.
-    checks: langs.flatMap((lang, i) => checkOpening(parts[lang] ?? '', pair, p, lang).checks.filter((c) => i === 0 || c.id !== 'id').map((c) => ({ ...c, id: `${lang}-${c.id}`, label: `${speechLangName[lang]}: ${c.label}` }))),
+    // Your ID goes to the operator, so neither party needs it (saying it does no harm).
+    checks: langs.flatMap((lang) => checkOpening(parts[lang] ?? '', pair, p, lang).checks.filter((c) => c.id !== 'id').map((c) => ({ ...c, id: `${lang}-${c.id}`, label: `${speechLangName[lang]}: ${c.label}` }))),
   }
 }
 

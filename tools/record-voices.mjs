@@ -31,8 +31,8 @@ const MODEL = args.includes('lite') ? 'gemini-3.8-flash-lite-tts' : 'gemini-3.8-
 const only = args.find((a) => ['ar', 'fr', 'en'].includes(a))
 const GAP = Number(process.env.BATCH_GAP_MS || 25000) // 3 requests a minute
 const MAX_LINES = 8, MAX_CHARS = 900
-const VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', requesterF: process.env.TTS_VOICE_REQUESTER_FEMALE || 'Kore', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_OTHER_FEMALE || 'Sulafat' }
-const PERSONA = { requester: 'a professional man', requesterF: 'a professional woman', other: 'an ordinary man speaking for himself', otherF: 'an ordinary woman speaking for herself' }
+const VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', requesterF: process.env.TTS_VOICE_REQUESTER_FEMALE || 'Kore', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_OTHER_FEMALE || 'Sulafat', operator: process.env.TTS_VOICE_OPERATOR || 'Aoede' }
+const PERSONA = { requester: 'a professional man', requesterF: 'a professional woman', other: 'an ordinary man speaking for himself', otherF: 'an ordinary woman speaking for herself', operator: 'a friendly telephone operator, a woman' }
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return d } }
 

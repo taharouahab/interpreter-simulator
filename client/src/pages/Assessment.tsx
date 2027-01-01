@@ -35,7 +35,7 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
   const count = (f: (s: (typeof a.segments)[number]) => number) => a.segments.reduce((n, s) => n + f(s), 0)
   const omitted = count((s) => s.omissions?.length ?? 0), added = count((s) => s.additions?.length ?? 0), distorted = count((s) => s.distortions?.length ?? 0), missing = count((s) => s.missingTerms.length)
   const weakCount = a.segments.filter((s) => s.accuracy < WEAK || s.terminology < WEAK).length
-  const proto = [session.protocol?.opening, session.protocol?.closing].filter((r) => !!r)
+  const proto = [session.protocol?.operator, session.protocol?.opening, session.protocol?.closing].filter((r) => !!r)
   const protoOk = proto.reduce((n, r) => n + (r?.checks.filter((c) => c.ok).length ?? 0), 0), protoAll = proto.reduce((n, r) => n + (r?.checks.length ?? 0), 0)
   const shown = a.segments.filter((s) => only === 'all' || s.accuracy < WEAK || s.terminology < WEAK)
   const profile = getProfile()
@@ -103,11 +103,11 @@ export default function Assessment({ sessionId, go }: { sessionId?: string; go: 
       {session.protocol && (
         <article className="panel protocol-card">
           <div className="eyebrow">CALL PROTOCOL</div>
-          {([['Opening script', session.protocol.opening], ['Closing script', session.protocol.closing]] as const).map(([title, r]) => r && (
+          {([['Operator', session.protocol.operator], ['Opening script', session.protocol.opening], ['Closing script', session.protocol.closing]] as const).map(([title, r]) => r && (
             <div className="protocol-block" key={title}>
               <strong>{title} · {r.checks.filter((c) => c.ok).length}/{r.checks.length}</strong>
               {r.text && <blockquote className="mixed-text">{r.text}</blockquote>}
-              {(title === 'Opening script' ? [['opening', 'Hear yourself']] : [['ask', 'Hear yourself: your question'], ['closing', 'Hear yourself: your goodbye']] as const).map(([k, l]) => { const u = getTake(k as 'opening' | 'closing' | 'ask'); return u ? <div className="hear" key={k}><small className="muted">{l}</small><audio controls src={u} /></div> : null })}
+              {(title === 'Operator' ? [['operator', 'Hear yourself']] as const : title === 'Opening script' ? [['opening', 'Hear yourself']] as const : [['ask', 'Hear yourself: your question'], ['closing', 'Hear yourself: your goodbye']] as const).map(([k, l]) => { const u = getTake(k); return u ? <div className="hear" key={k}><small className="muted">{l}</small><audio controls src={u} /></div> : null })}
               <ul>{r.checks.map((c) => <li key={c.id} className={c.ok ? 'ok' : 'miss'}><span aria-hidden>{c.ok ? '✓' : '✗'}</span> {c.label}</li>)}</ul>
             </div>
           ))}

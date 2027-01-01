@@ -4,7 +4,7 @@ import { authHeaders } from './auth'
 export const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
 
 /** Who is talking: the requester (doctor, officer...) and the other party each have a fixed voice; 'F' marks a woman. */
-export type Who = 'requester' | 'requesterF' | 'other' | 'otherF'
+export type Who = 'requester' | 'requesterF' | 'other' | 'otherF' | 'operator'
 /** How a speaker sounds on a harder call. */
 export type Mood = 'calm' | 'upset' | 'hesitant'
 
@@ -31,17 +31,17 @@ function pickVoice(lang: string, who: Who): Pick {
   const hit = picks.get(key)
   if (hit) return hit
   const all = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(l2))
-  if (all.length === 0) return { v: null, pitch: who === 'requester' ? 0.8 : who === 'otherF' ? 1.25 : 1.12 } // voice list not loaded yet: do not cache
+  if (all.length === 0) return { v: null, pitch: who === 'requester' ? 0.8 : who === 'otherF' || who === 'operator' ? 1.25 : 1.12 } // voice list not loaded yet: do not cache
   const men = all.filter((v) => MALE.test(v.name) && !FEMALE.test(v.name))
   const female = all.filter((v) => FEMALE.test(v.name))
   let v: SpeechSynthesisVoice | null
-  if (who === 'otherF') v = female[1] ?? female[0] ?? null
+  if (who === 'otherF' || who === 'operator') v = female[1] ?? female[0] ?? null
   else if (who === 'requesterF') v = female[0] ?? null
   else if (who === 'requester') v = men[0] ?? null
   else v = men[1] ?? men[0] ?? null
   // Same voice for two speakers, or no way to tell the genders apart: separate them by pitch.
   const shared = who === 'other' && !!v && v === (men[0] ?? null)
-  const pitch = who === 'requester' ? (v ? 0.88 : 0.8) : who === 'otherF' || who === 'requesterF' ? (v ? 1.05 : 1.25) : (shared ? 1.15 : v ? 1 : 1.12)
+  const pitch = who === 'requester' ? (v ? 0.88 : 0.8) : who === 'otherF' || who === 'requesterF' || who === 'operator' ? (v ? 1.05 : 1.25) : (shared ? 1.15 : v ? 1 : 1.12)
   const out = { v, pitch }
   picks.set(key, out)
   return out

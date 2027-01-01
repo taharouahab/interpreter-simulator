@@ -202,7 +202,7 @@ async function transcribe(body) {
   const langs = (Array.isArray(body.langs) ? body.langs : []).map((l) => SPOKEN[l]).filter(Boolean).slice(0, 2)
   const ask = langs.length === 2
     ? `In this recording one person speaks ${langs[0]} and then ${langs[1]}. Transcribe all of it exactly as spoken, each language in its own script and without translating, with normal punctuation. Start a new line where the language changes. Return only the transcript text, nothing else. If there is no speech, return an empty string.`
-    : 'Transcribe this English speech exactly as spoken, with normal punctuation. Return only the transcript text, nothing else. If there is no speech, return an empty string.'
+    : `Transcribe this ${langs[0] ?? 'English'} speech exactly as spoken, with normal punctuation. Return only the transcript text, nothing else. If there is no speech, return an empty string.`
   const data = String(body.audio ?? '')
   if (data.length < 200 || !/^[A-Za-z0-9+/=]+$/.test(data)) return { code: 400, body: { error: 'bad audio' } }
   const r = await gfetch({
@@ -232,7 +232,7 @@ const ttsWaiting = []
 const ttsSlot = () => (ttsActive < 2 ? (ttsActive++, Promise.resolve()) : new Promise((ok) => ttsWaiting.push(ok)))
 const ttsDone = () => { const next = ttsWaiting.shift(); if (next) next(); else ttsActive-- }
 // Each speaker gets a fixed voice so two people never sound alike: requester = man, other party = a different man, 'otherF' = woman.
-const TTS_VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', requesterF: process.env.TTS_VOICE_REQUESTER_FEMALE || 'Kore', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_FEMALE || process.env.TTS_VOICE || 'Sulafat' }
+const TTS_VOICES = { requester: process.env.TTS_VOICE_REQUESTER || 'Orus', requesterF: process.env.TTS_VOICE_REQUESTER_FEMALE || 'Kore', other: process.env.TTS_VOICE_OTHER || 'Charon', otherF: process.env.TTS_VOICE_FEMALE || process.env.TTS_VOICE || 'Sulafat', operator: process.env.TTS_VOICE_OPERATOR || 'Aoede' }
 // Voices a person may pick in the app's Voices page (Gemini prebuilt voices).
 const VOICE_NAMES = new Set(['Puck', 'Charon', 'Fenrir', 'Orus', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba', 'Algenib', 'Rasalgethi', 'Alnilam', 'Schedar', 'Achird', 'Zubenelgenubi', 'Sadachbia', 'Sadaltager', 'Zephyr', 'Kore', 'Leda', 'Aoede', 'Callirrhoe', 'Autonoe', 'Despina', 'Erinome', 'Laomedeia', 'Achernar', 'Gacrux', 'Pulcherrima', 'Vindemiatrix', 'Sulafat'])
 const TTS_LIMIT = Number(process.env.DAILY_TTS_LIMIT || 300)
@@ -292,7 +292,7 @@ async function speakText(body) {
   const mood = body.mood === 'upset' || body.mood === 'hesitant' ? body.mood : 'calm'
   const key = lang + '|' + voice + '|' + mood + '|' + text
   if (ttsCache.has(key)) return { code: 200, body: { audio: ttsCache.get(key) } }
-  const PERSONA = { requester: 'a professional man', requesterF: 'a professional woman', other: 'an ordinary man speaking for himself', otherF: 'an ordinary woman speaking for herself' }
+  const PERSONA = { requester: 'a professional man', requesterF: 'a professional woman', other: 'an ordinary man speaking for himself', otherF: 'an ordinary woman speaking for herself', operator: 'a friendly telephone operator, a woman' }
   const LANG_NAME = { ar: 'Arabic, as a native Arab speaker would say it in a real phone conversation: correct vowels and pronunciation, expressive intonation that rises and falls with the meaning, never flat or monotone', fr: 'natural French', en: 'natural English' }
   const pace = mood === 'upset' ? ', in a distressed, upset and emotional voice, speaking quickly and with tension' : mood === 'hesitant' ? ', hesitantly, in a quiet unsure voice, with short pauses' : ', at a natural, unhurried pace'
   // Three ways of directing the voice (set TTS_PROMPT in Render to switch without new code):

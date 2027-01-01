@@ -4,10 +4,10 @@ import { canRecord, startRecording, toWavBase64 } from '../lib/recorder'
 import { canListen, listen } from '../lib/speech'
 import { setTake, type TakeKind } from '../lib/takes'
 
-interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: Promise<string>) => void; bilingual?: ('en' | 'fr' | 'ar')[]; onStart?: () => void; onFirstPause?: () => void }
+interface Props { id: string; value: string; onChange: (t: string) => void; placeholder: string; example: string; disabled?: boolean; lang?: string; kind: TakeKind; auto?: boolean; onAuto?: (text: Promise<string>) => void; bilingual?: ('en' | 'fr' | 'ar')[]; speech?: 'en' | 'fr'; onStart?: () => void; onFirstPause?: () => void }
 
 /** Record your own voice, hear it back, and get an editable transcript for the protocol checklist. */
-export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', kind, auto = false, onAuto, bilingual, onStart, onFirstPause }: Props) {
+export default function ScriptRecorder({ id, value, onChange, placeholder, example, disabled, lang = 'EN', kind, auto = false, onAuto, bilingual, onStart, onFirstPause, speech }: Props) {
   const [recording, setRecording] = useState(false)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -53,7 +53,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
     let result = ''
     try {
       const audio = await toWavBase64(blob)
-      const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ audio, langs: bilingual }), signal: AbortSignal.timeout(45000) })
+      const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ audio, langs: bilingual ?? (speech ? [speech] : undefined) }), signal: AbortSignal.timeout(45000) })
       if (res.status === 401) setMsg('Unlock AI (lock button at the top) to transcribe automatically, or type what you said below.')
       else if (res.status === 429) setMsg('Daily AI limit reached. Type what you said below.')
       else if (!res.ok) setMsg('Could not transcribe this time. Type what you said below.')
@@ -85,7 +85,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
   const dictate = () => {
     if (recording) { stop.current(); setRecording(false); return }
     setRecording(true)
-    stop.current = listen('en-US', (t) => {
+    stop.current = listen(speech === 'fr' ? 'fr-FR' : 'en-US', (t) => {
       onChange(t)
       clearTimeout(silenceRef.current)
       if (autoRef.current) silenceRef.current = setTimeout(() => { stop.current(); setRecording(false); if (t.trim()) go(Promise.resolve(t.trim())) }, quietMs)
@@ -119,7 +119,7 @@ export default function ScriptRecorder({ id, value, onChange, placeholder, examp
       {holding && <div className="row"><small className="muted" role="status">Connecting you to the call in a moment. Play your recording and read the transcript if you like.</small><button className="ghost-button" onClick={stayHere}>Stay here</button></div>}
       {msg && <small className="muted" role="status">{msg}</small>}
       <label className="field-label" htmlFor={id}>Transcript (you can edit it)</label>
-      <textarea id={id} rows={bilingual ? 8 : 3} className={bilingual ? 'mixed-text' : undefined} lang={bilingual ? undefined : 'en'} value={value} placeholder={placeholder} disabled={disabled} enterKeyHint="send"
+      <textarea id={id} rows={bilingual ? 8 : 3} className={bilingual ? 'mixed-text' : undefined} lang={bilingual ? undefined : speech ?? 'en'} value={value} placeholder={placeholder} disabled={disabled} enterKeyHint="send"
         onChange={(e) => {
           onChange(e.target.value)
           clearTimeout(typeRef.current)
