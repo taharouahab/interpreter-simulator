@@ -99,7 +99,13 @@ async function viaGemini(promptText, schema) {
   let r = schema ? await fetch(`${GEMINI_API}/v1beta/models/${activeModel}:generateContent`, init({ responseFormat: { text: { mimeType: 'application/json', schema } } })) : null
   if (r && (r.status === 400 || r.status === 404)) console.error(`Gemini refused the schema (${r.status}): ${await r.text()}`)
   if (!r || r.status === 400 || r.status === 404) r = await gfetch(init({ responseMimeType: 'application/json' }))
-  if (!r.ok) throw new Error(`Gemini API ${r.status}: ${await r.text()}`)
+  // Google is sometimes overloaded for a few seconds: wait and try once more.
+  if (r.status >= 500) { await new Promise((ok) => setTimeout(ok, 3000)); r = await gfetch(init({ responseMimeType: 'application/json' })) }
+  if (!r.ok) {
+    const why = await r.text()
+    // Keep the reason, so the app can say what happened (free quota used up, or Google busy).
+    throw Object.assign(new Error(`Gemini API ${r.status}: ${why}`), { ai: r.status, daily: /PerDay/i.test(why) })
+  }
   const data = await r.json()
   return parseJson(data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '')
 }
@@ -540,7 +546,12 @@ const handle = async (req, res) => {
   if (!g.demo && overLimit(req)) return send(429, { error: 'daily limit reached' })
   let raw = ''
   for await (const chunk of req) { raw += chunk; if (raw.length > 200_000) return send(413, { error: 'too large' }) }
-  try { const body = JSON.parse(raw); send(200, req.url === '/api/generate' ? await generate(body) : await assess(body)) } catch (e) { console.error(e); send(500, { error: String(e.message ?? e) }) }
+  try { const body = JSON.parse(raw); send(200, req.url === '/api/generate' ? await generate(body) : await assess(body)) } catch (e) {
+    console.error(e)
+    if (e.ai === 429) return send(429, { error: 'ai quota', daily: e.daily })
+    if (e.ai >= 500) return send(502, { error: 'ai busy' })
+    send(500, { error: String(e.message ?? e) })
+  }
 }
 // A malformed address or an upload that breaks off must only fail that one request, never stop the server.
 http.createServer((req, res) => {

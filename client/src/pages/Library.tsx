@@ -7,6 +7,16 @@ import type { Route } from '../App'
 
 const levels = ['Beginner', 'Intermediate', 'Advanced'] as const
 
+/** Says why the AI refused: Google's free quota (per minute or per day), Google being busy, or this app's own daily limit. */
+async function aiProblem(res: Response) {
+  if (res.status === 502) return "Google's AI is busy right now. Try again in a few minutes."
+  const body = (await res.json().catch(() => ({}))) as { error?: string; daily?: boolean }
+  if (body.error !== 'ai quota') return 'Daily AI limit reached. Try again tomorrow.'
+  return body.daily
+    ? "Google's free AI limit for today is used up. It resets at midnight US Pacific time (morning in Algiers)."
+    : "Google's free AI limit is reached. Wait a minute and try again. If it still fails, today's limit is used up."
+}
+
 export default function Library({ go, domain, pair: initialPair }: { go: (r: Route) => void; domain?: DomainId; pair?: PairId }) {
   const [filter, setFilter] = useState<DomainId | 'all'>(domain ?? 'all')
   const [pair, setPair] = useState<PairId>(initialPair ?? 'EN-FR')
@@ -28,9 +38,9 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
         signal: AbortSignal.timeout(120000),
       })
       if (res.status === 401) throw new Error(getDemo() ? 'Creating new scenarios is part of full access. Use Request access at the top to ask for it.' : 'Wrong or missing password. Enter it with the lock button at the top.')
-      if (res.status === 429) throw new Error('Daily AI limit reached. Try again tomorrow.')
+      if (res.status === 429 || res.status === 502) throw new Error(await aiProblem(res))
       if (res.status === 503) throw new Error('Generation needs the AI server with an API key. Start it with: bash start.sh')
-      if (!res.ok) throw new Error('The AI could not generate a scenario right now. Please try again.')
+      if (!res.ok) throw new Error(`The AI could not generate a scenario right now. Please try again. (error ${res.status})`)
       const g = (await res.json()) as Pick<Scenario, 'title' | 'context' | 'segments'>
       const sc: Scenario = {
         id: 'gen-' + Date.now(), generated: true, domain: genDomain, pair, level,
@@ -56,7 +66,7 @@ export default function Library({ go, domain, pair: initialPair }: { go: (r: Rou
         signal: AbortSignal.timeout(120000),
       })
       if (res.status === 401) throw new Error(getDemo() ? 'Adding replies is part of full access.' : 'Wrong or missing password. Enter it with the lock button at the top.')
-      if (res.status === 429) throw new Error('Daily AI limit reached. Try again tomorrow.')
+      if (res.status === 429 || res.status === 502) throw new Error(await aiProblem(res))
       const g = res.ok ? ((await res.json()) as { context?: string; replies?: Scenario['segments'] }) : {}
       if (g.replies?.length !== s.segments.length) throw new Error('The AI could not add the replies right now. Please try again.')
       const sc: Scenario = { ...s, id: 'gen-' + Date.now(), context: g.context || s.context, segments: s.segments.flatMap((line, i) => [line, g.replies![i]]) }
