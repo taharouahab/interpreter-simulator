@@ -395,7 +395,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
             </>
           })()}
           <p className="muted">Say it out loud: record your voice, then listen back to how you sound.</p>
-          <ScriptRecorder key="opening" kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} onStart={() => setOnSecond(false)} onFirstPause={() => setOnSecond(true)} placeholder={reqLang === 'fr' ? 'Bonjour, je m’appelle…' : 'Thank you for calling…'} example={openLangs.map((l, i) => openingExample(scenario.pair, profile, l, i === 0)).join('\n')} disabled={busy} lang={pairLabel} auto={handsFree} onAuto={(t) => startCall(t)} />
+          <ScriptRecorder key="opening" kind="opening" id="open-script" value={openText} onChange={setOpenText} bilingual={openLangs} onStart={() => setOnSecond(false)} onFirstPause={() => setOnSecond(true)} placeholder={reqLang === 'fr' ? 'Merci pour votre appel, je m’appelle…' : 'Thank you for calling…'} example={openLangs.map((l, i) => openingExample(scenario.pair, profile, l, i === 0)).join('\n')} disabled={busy} lang={pairLabel} auto={handsFree} onAuto={(t) => startCall(t)} />
           {handsFreeToggle}
           <div className="row"><button className="primary-button" onClick={() => startCall()} disabled={openText.trim().length < 5}>Connect the parties <span>→</span></button></div>
         </article>

@@ -15,7 +15,7 @@ export const speechLangName: Record<SpeechLang, string> = { en: 'English', fr: '
 /** The introduction is given twice: once to each party, in that party's language. */
 export function openingExample(pair: PairId, p: Profile, lang: SpeechLang = 'en', withId = true): string {
   const arabic = pair !== 'EN-FR'
-  if (lang === 'fr') return `Bonjour. Je m'appelle ${p.name || '[votre nom]'}, votre interprète ${arabic ? 'arabe' : 'français'}${withId ? `, identifiant ${p.id || '[votre identifiant]'}` : ''}. Tout ce qui sera dit sera interprété et restera confidentiel.`
+  if (lang === 'fr') return `${withId ? 'Merci pour votre appel' : 'Bonjour'}. Je m'appelle ${p.name || '[votre nom]'}, votre interprète ${arabic ? 'arabe' : 'français'}${withId ? `, identifiant ${p.id || '[votre identifiant]'}` : ''}. Tout ce qui sera dit sera interprété et restera confidentiel.`
   if (lang === 'ar') return `مرحباً. اسمي ${p.name || '[اسمك]'}، وأنا مترجمكم للغة العربية${withId ? `، رقم التعريف ${p.id || '[رقمك]'}` : ''}. سأترجم كل ما يقال، وسيبقى كل شيء سرياً.`
   return `Thank you for calling. This is ${p.name || '[your name]'}, your ${LANGS[pair].label} interpreter${withId ? `, ID ${p.id || '[your ID]'}` : ''}. Everything said will be interpreted and kept confidential.`
 }
