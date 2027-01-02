@@ -27,6 +27,7 @@ export function delayScore(sec: number): number {
 
 /** Offline heuristic scoring, used when no AI server is reachable. */
 export function assessLocal(scenario: Scenario, attempts: SegmentAttempt[]): Assessment {
+  const french = scenario.pair === 'FR-AR' // the report of French → Arabic calls is in French
   const segments: SegmentScore[] = scenario.segments.map((seg, i) => {
     const a = attempts.find((x) => x.segmentIndex === i)
     const outLang = seg.back ? scenario.sourceLang : scenario.targetLang
@@ -34,7 +35,7 @@ export function assessLocal(scenario: Scenario, attempts: SegmentAttempt[]): Ass
     const fix = (x: string) => (arabic ? stripAl(norm(x)) : norm(x))
     const answer = fix(a?.answer ?? '')
     if (!answer) {
-      return { segmentIndex: i, accuracy: 0, terminology: 0, completeness: 0, register: 0, missingTerms: seg.terms.map((t) => t.target), feedback: 'No interpretation was given for this segment.' }
+      return { segmentIndex: i, accuracy: 0, terminology: 0, completeness: 0, register: 0, missingTerms: seg.terms.map((t) => t.target), feedback: french ? 'Aucune interprétation n’a été donnée pour ce segment.' : 'No interpretation was given for this segment.' }
     }
     const refTokens = fix(seg.reference).split(' ').filter((w) => w.length > (arabic ? 2 : 3))
     const ansSet = new Set(answer.split(' '))
@@ -48,10 +49,10 @@ export function assessLocal(scenario: Scenario, attempts: SegmentAttempt[]): Ass
     const informal = outLang.startsWith('fr') && /\b(tu|ton|ta|tes|toi)\b/.test(answer)
     const register = informal ? 55 : 90
     const bits: string[] = []
-    if (missing.length) bits.push(`Missing or different terms: ${missing.join(', ')}.`)
-    if (completeness < 70) bits.push('Possible omissions: your version is noticeably shorter than expected.')
-    if (informal) bits.push('Informal "tu" forms detected; professional settings call for "vous".')
-    if (!bits.length) bits.push('Solid rendering of this segment.')
+    if (missing.length) bits.push(french ? `Termes manquants ou différents : ${missing.join(', ')}.` : `Missing or different terms: ${missing.join(', ')}.`)
+    if (completeness < 70) bits.push(french ? 'Omissions possibles : votre version est nettement plus courte que prévu.' : 'Possible omissions: your version is noticeably shorter than expected.')
+    if (informal) bits.push(french ? 'Tutoiement détecté : en contexte professionnel, il faut vouvoyer.' : 'Informal "tu" forms detected; professional settings call for "vous".')
+    if (!bits.length) bits.push(french ? 'Bonne interprétation de ce segment.' : 'Solid rendering of this segment.')
     return { segmentIndex: i, accuracy, terminology, completeness, register, missingTerms: missing, feedback: bits.join(' ') }
   })
   const voice = attempts.filter((a) => !a.typed && a.answer.trim())
@@ -63,7 +64,7 @@ export function assessLocal(scenario: Scenario, attempts: SegmentAttempt[]): Ass
   const overall = combine(accuracy, terminology, completeness, register, delay)
   return {
     overall, accuracy, terminology, completeness, register, delay, segments, source: 'local',
-    summary: 'Automatic scoring compares your wording with a reference interpretation. Start the AI server for meaning-based feedback that accepts valid alternative renderings.',
+    summary: french ? 'La notation automatique compare vos formulations à une interprétation de référence. Une évaluation fondée sur le sens, qui accepte d’autres formulations correctes, nécessite que le service d’IA soit disponible.' : 'Automatic scoring compares your wording with a reference interpretation. Start the AI server for meaning-based feedback that accepts valid alternative renderings.',
   }
 }
 

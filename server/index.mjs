@@ -45,6 +45,8 @@ function prompt({ scenario, attempts }) {
     const from = s.back ? scenario.targetLang : scenario.sourceLang, to = s.back ? scenario.sourceLang : scenario.targetLang
     return `Segment ${i}\nSpeaker (${from}): ${s.text}\nReference (${to}): ${s.reference}\nKey terms: ${s.terms.map((t) => `${t.source} = ${t.target}`).join('; ') || 'none'}\nTrainee interpretation: ${a?.answer?.trim() || '(nothing)'}`
   }).join('\n\n')
+  // French → Arabic trainees read their feedback in French.
+  const write = scenario.pair === 'FR-AR' ? 'French' : 'English'
   return `You are a strict, experienced interpreter trainer assessing consecutive interpreting (${scenario.pair}) in the ${scenario.domain} domain.
 Context: ${scenario.context}
 
@@ -62,8 +64,10 @@ SCORING (0-100) - be strict and calibrated:
 
 ${rows}
 
+Write the summary, priorities, feedback, omissions, additions and distortions in ${write}.
+
 Return ONLY JSON, no markdown, exactly this shape:
-{"summary":"2-3 sentences of overall feedback in English","priorities":["the 2-3 most important things to practise next, in English"],"segments":[{"segmentIndex":0,"accuracy":0,"terminology":0,"completeness":0,"register":0,"missingTerms":["key terms missed or wrong"],"omissions":["..."],"additions":["..."],"distortions":["..."],"corrected":"a stronger interpretation in the target language, or empty string if the segment scored 95+ (in the language the trainee interpreted into for that segment)","feedback":"one or two specific sentences in English"}]}
+{"summary":"2-3 sentences of overall feedback in ${write}","priorities":["the 2-3 most important things to practise next, in ${write}"],"segments":[{"segmentIndex":0,"accuracy":0,"terminology":0,"completeness":0,"register":0,"missingTerms":["key terms missed or wrong"],"omissions":["..."],"additions":["..."],"distortions":["..."],"corrected":"a stronger interpretation in the target language, or empty string if the segment scored 95+ (in the language the trainee interpreted into for that segment)","feedback":"one or two specific sentences in ${write}"}]}
 Include one entry per segment, in order. Use empty arrays when there is nothing to list.`
 }
 
