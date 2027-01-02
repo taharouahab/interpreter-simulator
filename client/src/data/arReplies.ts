@@ -39,7 +39,7 @@ export const arReplies: Record<string, { text: string; terms: string[]; en?: str
   'comm-school': [
     { text: "هذه شهادة ميلادها. أما بخصوص دفتر التطعيم، ينبغي أن أطلبه من طبيبها.", terms: ["شهادة ميلادها", "دفتر التطعيم"], en: "Here is her birth certificate. As for the vaccination record, I have to ask her doctor for it.", fr: "Voici son acte de naissance. Pour le carnet de vaccination, je dois le demander à son médecin." },
     { text: "حسناً، ستبدأ يوم الاثنين. سأُبلغ المدرسة قبل الساعة التاسعة إذا تغيبت.", terms: ["الاثنين", "تغيبت"] },
-    { text: "إنها تتكلم القليل جداً من الإنجليزية. هل الدروس الإضافية مجانية فعلاً؟", terms: ["الدروس الإضافية", "مجانية"] },
+    { text: "إنها تتكلم القليل جداً من الفرنسية والإنجليزية. هل الدروس الإضافية مجانية فعلاً؟", terms: ["الدروس الإضافية", "مجانية"], en: "She speaks very little French and English. Are the additional lessons really free of charge?", fr: "Elle parle très peu français et anglais. Est-ce que les cours supplémentaires sont vraiment gratuits ?" },
     { text: "سأحضر اجتماع أولياء الأمور. متى سنستلم التقرير المدرسي؟", terms: ["اجتماع أولياء الأمور", "التقرير المدرسي"] },
   ],
   'hse-spill': [
