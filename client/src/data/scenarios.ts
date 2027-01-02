@@ -5,6 +5,7 @@ import { replies, withReplies } from './replies'
 import { arReplies } from './arReplies'
 import { closers } from './closers'
 import { thanks } from './thanks'
+import { levelAr, levelEnFr } from './levelScenarios'
 
 export const domains: { id: DomainId; icon: string; name: string; detail: string }[] = [
   { id: 'medical', icon: '✚', name: 'Medical', detail: 'Consultations, emergencies and patient care' },
@@ -115,8 +116,8 @@ const baseAr: Record<string, { text: string; terms: string[] }[]> = {
   ],
 }
 
-const enFr: Scenario[] = [...baseEnFr, ...extraEnFr]
-const ar = { ...baseAr, ...extraAr }
+const enFr: Scenario[] = [...baseEnFr, ...extraEnFr, ...levelEnFr]
+const ar = { ...baseAr, ...extraAr, ...levelAr }
 
 function derive(pair: PairId, suffix: string, sourceLang: string, label: string): Scenario[] {
   return enFr.map((sc) => {

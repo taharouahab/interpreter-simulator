@@ -1,6 +1,7 @@
 import type { Scenario, Segment } from '../types'
 import { closers } from './closers'
 import { thanks } from './thanks'
+import { levelReplies } from './levelScenarios'
 
 /** Lines spoken by the French-speaking party. text is French, reference is the English interpretation. */
 const r = (speaker: string, text: string, reference: string, terms: [string, string][]): Segment =>
@@ -8,6 +9,7 @@ const r = (speaker: string, text: string, reference: string, terms: [string, str
 
 // after: index of the English segment this reply follows, so every line is answered.
 export const replies: Record<string, { after: number; seg: Segment }[]> = {
+  ...levelReplies,
   'med-chest-pain': [
     { after: 0, seg: r("Patient", "Bonjour docteur. J'ai une douleur dans la poitrine depuis deux jours, surtout quand je monte les escaliers.", "Good morning, doctor. I have had a pain in my chest for two days, especially when I climb the stairs.", [["poitrine", "chest"], ["escaliers", "stairs"]]) },
     { after: 1, seg: r("Patient", "C'est plutôt une pression, comme si quelque chose m'écrasait la poitrine. Ce n'est pas une douleur vive.", "It is more of a pressure, as if something were crushing my chest. It is not a sharp pain.", [["poitrine", "chest"], ["vive", "sharp"]]) },

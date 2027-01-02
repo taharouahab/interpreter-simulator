@@ -25,6 +25,12 @@ const AGENCY: Record<string, string> = {
   community: 'Riverside Community Services',
   hse: 'Northfield Industrial Site · Safety office',
 }
+// Calls that come from somewhere else than their domain's usual place.
+const AGENCY_FOR: Record<string, string> = {
+  'legal-bail': 'City Magistrates’ Court · Courtroom 2',
+  'comm-asylum': 'Immigration Service · Interview unit',
+}
+const agencyOf = (id: string, domain: string) => AGENCY_FOR[id.replace(/(-fr)?-ar$/, '')] ?? AGENCY[domain]
 const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
   { id: 'clear', label: 'Clear line', hint: 'Normal pace, good connection' },
   { id: 'fast', label: 'Fast speaker', hint: 'The speakers talk quickly' },
@@ -39,6 +45,7 @@ const CONDITIONS: { id: Conditions; label: string; hint: string }[] = [
 const FRENCH_ROLE: Record<string, string> = {
   Doctor: 'le médecin', Officer: "l'agent de police", 'Social worker': "l'assistante sociale", Supervisor: 'le superviseur',
   Surgeon: 'le chirurgien', Administrator: 'la responsable administrative', 'Safety officer': 'la responsable de la sécurité',
+  Judge: 'le juge', 'Immigration officer': "l'agente de l'immigration", 'First aider': 'la secouriste',
 }
 const operatorLine = (role: string, lang: ClosingLang) => lang === 'fr'
   ? `Merci, interprète. Ici l'opératrice. Un instant, s'il vous plaît. Je vous mets en relation avec ${FRENCH_ROLE[role] ?? 'votre interlocuteur'}.`
@@ -323,7 +330,7 @@ export default function Simulation({ scenarioId, go }: { scenarioId?: string; go
         <div className="section-heading"><div><div className="eyebrow">SIMULATION ROOM · {scenario.pair.replace('-', ' → ')}</div><h2>{scenario.title}</h2></div><span className="muted">Incoming call</span></div>
         <div className="progress-bar"><div style={{ width: '0%' }} /></div>
         <article className="panel stage">
-          <div className="speaker"><div className="speaker-dot live">📞</div><div><strong>Incoming call · ringing…</strong><small>{AGENCY[scenario.domain] ?? 'Interpreting request'}</small></div></div>
+          <div className="speaker"><div className="speaker-dot live">📞</div><div><strong>Incoming call · ringing…</strong><small>{agencyOf(scenario.id, scenario.domain) ?? 'Interpreting request'}</small></div></div>
           <div className="brief">
             <div className="eyebrow">JOB BRIEFING</div>
             <p><strong>Caller ID:</strong> {callerId(scenario.id)}<br /><strong>Language line:</strong> {scenario.pair.replace('-', ' → ')} · consecutive, by phone<br /><strong>Expect:</strong> about {scenario.segments.length} exchanges, around {Math.max(2, Math.round(scenario.segments.length * 0.7))} minutes</p>

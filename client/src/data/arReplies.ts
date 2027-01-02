@@ -1,6 +1,8 @@
+import { levelArReplies } from './levelScenarios'
 /** Arabic versions of the other party's lines, in the same order as replies.ts. Terms follow the same order as the French terms.
  *  en / fr: the model interpretation, only where it differs from the line in replies.ts. */
 export const arReplies: Record<string, { text: string; terms: string[]; en?: string; fr?: string }[]> = {
+  ...levelArReplies,
   'med-chest-pain': [
     { text: "صباح الخير يا دكتور. أشعر بألم في صدري منذ يومين، خاصة عندما أصعد الدرج.", terms: ["الصدر", "الدرج"] },
     { text: "إنه أشبه بضغط، وكأن شيئاً يعصر صدري. ليس ألماً حاداً.", terms: ["صدري", "حاداً"] },

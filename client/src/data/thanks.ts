@@ -1,5 +1,7 @@
+import { levelThanks } from './levelScenarios'
 /** The other party's short thanks after the requester's closing line. */
 export const thanks: Record<string, { en: string; fr: string; ar: string }> = {
+  ...levelThanks,
   'med-chest-pain': { en: "Thank you, doctor, see you at the next appointment.", fr: "Merci, docteur, au prochain rendez-vous.", ar: "شكراً يا دكتور، إلى اللقاء في الموعد القادم." },
   'legal-witness': { en: "Thank you, officer.", fr: "Merci, monsieur l'agent.", ar: "شكراً لك يا حضرة الضابط." },
   'comm-housing': { en: "Thank you very much. See you at the next appointment.", fr: "Merci beaucoup. Au prochain rendez-vous.", ar: "شكراً جزيلاً. إلى اللقاء في الموعد القادم." },

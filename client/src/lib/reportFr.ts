@@ -8,6 +8,10 @@ const TITLES: Record<string, string> = {
   'legal-theft': 'Déclaration de vol d’un sac',
   'comm-school': 'Réunion d’inscription scolaire',
   'hse-spill': 'Procédure en cas de déversement chimique',
+  'med-diabetes': 'Consultation de suivi du diabète',
+  'legal-bail': 'Audience de mise en liberté au tribunal',
+  'comm-asylum': 'Entretien de demande d’asile',
+  'hse-injury': 'Déclaration d’une blessure légère au travail',
 }
 /** Built-in scenarios have a French title; generated ones keep their own. */
 export const frTitle = (scenarioId: string, fallback: string) => TITLES[scenarioId.replace(/-fr-ar$/, '')] ?? fallback
